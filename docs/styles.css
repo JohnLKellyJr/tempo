@@ -492,3 +492,12 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   background: linear-gradient(var(--surface-solid), var(--surface-solid)) padding-box, var(--grad) border-box;
   box-shadow: inset 0 1px 0 var(--edge), 0 14px 34px -18px rgba(var(--glow), .55), var(--shadow); }
 .panel.p-next::before { display: none; }
+
+/* High priority: a solid, bold, all-caps badge in one fixed color (the same
+   every week) so it never blends in with the softer tags beside it. */
+:root { --pri: #e8501f; --pri-text: #ffffff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --pri: #ff6a3d; --pri-text: #1a0d08; } }
+:root[data-theme="dark"] { --pri: #ff6a3d; --pri-text: #1a0d08; }
+.tag.high { color: var(--pri-text); background: var(--pri); font-weight: 750; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; gap: 3px; padding: 2px 8px 2px 6px; box-shadow: 0 2px 8px -2px rgba(255, 90, 50, .5); }
+.tag.high svg { width: 11px; height: 11px; stroke-width: 3; }
+.check.pri-high { border-color: var(--pri); border-width: 2px; }

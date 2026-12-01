@@ -633,6 +633,8 @@
   function taskHTML(t, all, isSub) {
     const today = dayKey(new Date());
     const tags = [];
+    // High priority leads the row so it's the first thing you see.
+    if (t.priority === 'high' && !t.done) tags.push('<span class="tag high"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>High</span>');
     if (t.due) {
       const late = !t.done && (t.due < today || (t.due === today && t.due_time && parse(t.due + 'T' + t.due_time) < new Date()));
       const cls = late ? 'overdue' : t.due === today ? 'today' : '';
@@ -643,7 +645,6 @@
       const r = parse(t.remind);
       tags.push(`<span class="tag remind">${BELL_SVG}${t.remind.slice(0, 10) === t.due ? '' : esc(relDay(t.remind.slice(0, 10))) + ' '}${esc(timeFull(r))}</span>`);
     }
-    if (t.priority === 'high' && !t.done) tags.push('<span class="tag high">High</span>');
     if (t.priority === 'low' && !t.done) tags.push('<span class="tag low">Low</span>');
     if (t.minutes) tags.push(`<span class="tag">${t.minutes < 60 ? t.minutes + ' min' : (t.minutes / 60).toFixed(t.minutes % 60 ? 1 : 0) + ' hr'}</span>`);
     const subs = isSub ? [] : all.filter((s) => s.parent === t.id);
