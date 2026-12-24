@@ -54,7 +54,7 @@ There are four parts:
 4. Open **Tempo** from your home screen.
 5. Tap the **gear** (top right). Type your name, paste the **Web app URL** and the **App key** into their boxes, and tap **Save & connect**. If it can't connect, the message under the boxes says what to fix.
 
-You should see your real calendar. Try tapping the mic and saying: *"Add study for bio exam Thursday from 7 to 9 pm."*
+You should see your real calendar. Try tapping the mic and saying: *"Add study for bio exam Thursday from 7 to 9 pm."* The mic stays on while you think. Tap it again to send.
 
 **The first time you tap the mic**, iPhone asks to allow the microphone and speech recognition. Tap **Allow**. If the mic button just opens the keyboard instead, tap the little mic on the keyboard to talk.
 
