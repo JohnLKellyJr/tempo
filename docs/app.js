@@ -548,6 +548,7 @@
     catch (e) { setDockFile(null); toast(e.message || 'Couldn’t read that file.'); }
   }
   async function sendPrompt(raw) {
+    endListening();
     const text = (raw || '').trim();
     const f = dockFile;
     if (!f) return ask(text);
@@ -904,34 +905,76 @@
 
   // ───────────── Voice ─────────────
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let rec = null, listening = false, finalText = '';
+  // The mic stays on through pauses until it's tapped again. iPhones can still end a
+  // session on their own, so an unexpected end keeps the words so far and starts another.
+  let rec = null, listening = false, stopping = false, heard = '', quickEnds = 0;
+  const joinWords = (...parts) => parts.join(' ').replace(/\s+/g, ' ').trim();
+
   function startListening() {
+    if (listening) return;
     if (!SR) { fallbackDictation(); return; }
-    try {
-      rec = new SR();
-      rec.lang = navigator.language || 'en-US';
-      rec.interimResults = true;
-      rec.continuous = false;
-      finalText = '';
-      rec.onresult = (e) => {
-        let interim = '';
-        for (let i = e.resultIndex; i < e.results.length; i++) {
-          const r = e.results[i];
-          if (r.isFinal) finalText += r[0].transcript; else interim += r[0].transcript;
-        }
-        $('#prompt').value = (finalText + interim).trim(); autoSize();
-      };
-      rec.onerror = (e) => { stopUI(); if (e.error === 'not-allowed' || e.error === 'service-not-allowed') fallbackDictation(); };
-      rec.onend = () => { const txt = $('#prompt').value.trim(); stopUI(); if (txt) sendPrompt(txt); };
-      rec.start();
-      listening = true;
-      $('#mic').classList.add('listening');
-      hint('Listening… tap to stop');
-      if (navigator.vibrate) navigator.vibrate(10);
-    } catch (e) { stopUI(); fallbackDictation(); }
+    heard = ''; quickEnds = 0; stopping = false;
+    listening = true;
+    if (!openMic()) { endListening(); fallbackDictation(); return; }
+    $('#mic').classList.add('listening');
+    $('#mic').setAttribute('aria-label', 'Stop and send');
+    hint('Listening… tap again when you’re done');
+    if (navigator.vibrate) navigator.vibrate(10);
   }
-  function stopListening() { if (rec) try { rec.stop(); } catch (e) { /* ignore */ } }
-  function stopUI() { listening = false; $('#mic').classList.remove('listening'); hint(''); }
+  function openMic() {
+    const r = new SR(), before = heard, startedAt = Date.now();
+    let fatal = '';
+    r.lang = navigator.language || 'en-US';
+    r.interimResults = true;
+    r.continuous = true;
+    r.onresult = (e) => {
+      if (rec !== r) return;
+      quickEnds = 0;
+      heard = joinWords(before, ...Array.from(e.results, (x) => x[0].transcript));
+      $('#prompt').value = heard; autoSize();
+    };
+    // Silence ('no-speech') and dropped sessions ('aborted') are fine: onend picks back up.
+    r.onerror = (e) => { if (e.error !== 'no-speech' && e.error !== 'aborted') fatal = e.error; };
+    r.onend = () => {
+      if (rec !== r) return;
+      if (stopping) { finishListening(); return; }
+      if (fatal === 'not-allowed' || fatal === 'service-not-allowed') { endListening(); fallbackDictation(); return; }
+      quickEnds = Date.now() - startedAt < 1000 ? quickEnds + 1 : 0;
+      if (fatal || quickEnds > 3) { micDropped(); return; }
+      setTimeout(() => { if (rec === r && !stopping && !openMic()) micDropped(); }, 250);
+    };
+    rec = r;
+    try { r.start(); return true; } catch (e) { return false; }
+  }
+  // Second tap: let the last words land, then send. Don't wait forever if the phone never answers.
+  function stopListening() {
+    if (stopping) return;
+    stopping = true;
+    try { rec.stop(); } catch (e) { /* ignore */ }
+    clearTimeout(stopListening._t);
+    stopListening._t = setTimeout(finishListening, 1500);
+  }
+  function finishListening() {
+    if (!listening) return;
+    endListening();
+    const txt = $('#prompt').value.trim();
+    if (txt) sendPrompt(txt);
+  }
+  // Turn the mic off without sending. Any words so far stay in the box.
+  function endListening() {
+    if (!listening) return;
+    const r = rec;
+    rec = null; listening = false; stopping = false;
+    clearTimeout(stopListening._t);
+    try { r.abort(); } catch (e) { /* ignore */ }
+    $('#mic').classList.remove('listening');
+    $('#mic').setAttribute('aria-label', 'Speak');
+    hint(''); syncMic();
+  }
+  function micDropped() {
+    endListening();
+    toast($('#prompt').value.trim() ? 'The mic turned off. Your words are saved, tap to send.' : 'The mic turned off. Tap it to try again.');
+  }
   function fallbackDictation() {
     const p = $('#prompt'); p.focus();
     hint('Tap the mic on your keyboard to talk');
@@ -1106,7 +1149,7 @@
     });
 
     const prompt = $('#prompt');
-    prompt.addEventListener('input', () => { autoSize(); syncMic(); });
+    prompt.addEventListener('input', () => { endListening(); autoSize(); syncMic(); });
     prompt.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendPrompt(prompt.value); } });
     $('#composer').addEventListener('submit', (e) => { e.preventDefault(); sendPrompt(prompt.value); });
     $('#mic').addEventListener('click', () => {
@@ -1208,7 +1251,7 @@
     });
     bindPullToSync();
 
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(true); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) endListening(); else refresh(true); });
     setInterval(() => { if (!document.hidden) render(); }, 60000); // keep countdowns fresh
   }
 
