@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" class="solo im">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+  <title>Arnold</title>
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <script>try{var l=JSON.parse(localStorage.getItem('tempo.lookNow')||'""');if(l)document.documentElement.dataset.theme=l;}catch(e){}</script>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Arnold">
+  <link rel="manifest" href="arnold.webmanifest">
+  <link rel="icon" href="icons/arnold.svg">
+  <link rel="apple-touch-icon" href="icons/arnold-180.png">
+  <style>html{background:#fff}@media(prefers-color-scheme:dark){html:not([data-theme="light"]){background:#000}}html[data-theme="dark"]{background:#000}</style>
+</head>
+<body>
+<script>
+// Arnold's own app is Tempo's page with only the chat showing, so there's one
+// copy of everything. The styles and script come from index.html too.
+fetch('index.html', { cache: 'no-cache' }).then(function (r) { return r.text(); }).then(function (html) {
+  var page = new DOMParser().parseFromString(html, 'text/html');
+  var src = page.querySelector('script[src^="app.js"]').getAttribute('src');
+  page.querySelectorAll('body script').forEach(function (s) { s.remove(); });
+  var css = document.createElement('link');
+  css.rel = 'stylesheet'; css.href = page.querySelector('link[rel="stylesheet"][href^="styles.css"]').getAttribute('href');
+  css.onload = function () {
+    document.body.innerHTML = page.body.innerHTML;
+    var s = document.createElement('script'); s.src = src; document.body.appendChild(s);
+  };
+  document.head.appendChild(css);
+}).catch(function () { document.body.textContent = 'Arnold couldn\u2019t load. Check you\u2019re online and reopen him.'; });
+</script>
+</body>
+</html>

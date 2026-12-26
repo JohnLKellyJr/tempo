@@ -1,0 +1,15 @@
+{
+  "id": "./arnold",
+  "name": "Arnold",
+  "short_name": "Arnold",
+  "description": "Your training partner.",
+  "start_url": "./arnold.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    { "src": "icons/arnold-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/arnold-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

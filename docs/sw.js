@@ -1,6 +1,6 @@
 // Tempo service worker: makes the app open instantly and work offline (showing the last data it saw).
-const CACHE = 'tempo-v35';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/arnold.svg'];
+const CACHE = 'tempo-v36';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/arnold.svg', 'arnold.html', 'arnold.webmanifest', 'icons/arnold-180.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -52,11 +52,13 @@ function partnerTexts(item, face) {
 
 async function showReminders() {
   const opts = { icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' };
-  let items = [], face = '';
+  let items = [], face = '', me = {};
   try {
     const store = await caches.open('tempo-conn');
     const faceRes = await store.match('face');
     face = faceRes ? await faceRes.text() : '';
+    const meRes = await store.match('me');
+    me = meRes ? await meRes.json() : {};
     const connRes = await store.match('conn');
     const conn = connRes ? await connRes.json() : null;
     const sinceRes = await store.match('since');
@@ -65,7 +67,7 @@ async function showReminders() {
       const res = await fetch(conn.url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ key: conn.key, action: 'pendingPush', since }),
+        body: JSON.stringify({ key: conn.key, action: 'pendingPush', since, app: me.app || '', device: me.device || '' }),
         redirect: 'follow'
       });
       const json = await res.json();
@@ -74,7 +76,7 @@ async function showReminders() {
     }
   } catch (err) { /* fall through to a plain notification */ }
   // iPhone requires every push to show something.
-  if (!items.length) return self.registration.showNotification('Tempo', Object.assign({ body: 'You have a reminder', tag: 'tempo' }, opts));
+  if (!items.length) return self.registration.showNotification(me.app === 'partner' ? 'Arnold' : 'Tempo', Object.assign({ body: me.app === 'partner' ? 'Text me back' : 'You have a reminder', tag: 'tempo' }, opts));
   const show = items.flatMap((i) => {
     const texts = i.view === 'partner' ? partnerTexts(i, face) : [];
     return texts.length ? texts : [[i.title, { body: shortBody(i.body), tag: i.id, data: { view: i.view || '' } }]];
@@ -90,6 +92,8 @@ self.addEventListener('notificationclick', (e) => {
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (wins.length) { if (view) wins[0].postMessage({ view }); return wins[0].focus(); }
+    const meRes = await (await caches.open('tempo-conn')).match('me');
+    if (meRes && (await meRes.json()).app === 'partner') return self.clients.openWindow('./arnold.html');
     return self.clients.openWindow(view ? './?view=' + encodeURIComponent(view) : './');
   })());
 });

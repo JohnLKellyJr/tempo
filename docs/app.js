@@ -13,12 +13,20 @@
   const $$ = (s) => Array.from(document.querySelectorAll(s));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // arnold.html is the partner as an app of its own, with only the chat.
+  const SOLO = document.documentElement.classList.contains('solo');
+  const INSTALLED = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  // Safari keeps a Home Screen app's data and notifications apart from
+  // Tempo's. Chrome shares them, so there it counts as Tempo.
+  const PUSH_APP = SOLO && INSTALLED && !window.chrome ? 'partner' : '';
+  const DEVICE = (navigator.userAgent.match(/iPhone|iPad|Android|Macintosh|Windows/) || [''])[0];
+
   const state = {
     conn: store.get('conn', null),          // { url, key }
     name: store.get('name', ''),
     data: store.get('snapshot', null),      // { events, todos, now }
     history: store.get('history', []),      // [{ role, text }]
-    view: store.get('view', 'today'),
+    view: SOLO ? 'partner' : store.get('view', 'today'),
     partner: store.get('partner', null),   // { name, messages, habits, lifts, app }
     expanded: store.get('expanded', []),   // task ids whose steps are unfolded
     pinned: null,                          // step picked from the momentum nudge
@@ -285,6 +293,7 @@
   // fresh: ask the brain to read Google Calendar again instead of using
   // its 90-second copy (used by pull-to-sync).
   async function refresh(quiet, fresh) {
+    if (SOLO) { await refreshPartner(); return true; }
     if (!isConnected()) { render(); return true; }
     try { await api('today', fresh ? { fresh: true } : {}); render(); return true; }
     catch (e) { if (!quiet) toast(e.message); return false; }
@@ -742,7 +751,8 @@
   // ───────────── Views ─────────────
   function setView(v) {
     const was = state.view;
-    state.view = v; store.set('view', v);
+    if (SOLO) v = 'partner'; else store.set('view', v);
+    state.view = v;
     $$('.seg').forEach((b) => { const on = b.dataset.view === v; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
     $('.segmented').dataset.active = v;
     $('#view-today').hidden = v !== 'today';
@@ -1097,7 +1107,6 @@
       try { setPartner(await api('partnerAsk', file ? { text, file } : { text })); }
       catch (e) { if (!e.offline || !(await foundAnswer(text, before))) throw e; }
       ok = true;
-      refresh(true); // it may have changed the calendar or to-dos
     } catch (e) {
       partnerErr = partnerProblem(e);
       if (!$('#prompt').value) { $('#prompt').value = text; autoSize(); } // don't lose what was typed
@@ -1271,6 +1280,7 @@
       const c = await caches.open('tempo-conn');
       if (isConnected()) await c.put('conn', new Response(JSON.stringify(state.conn)));
       else await c.delete('conn');
+      if (!SOLO || PUSH_APP) await c.put('me', new Response(JSON.stringify({ app: PUSH_APP, device: DEVICE })));
     } catch (e) { /* ignore */ }
   }
 
@@ -1311,13 +1321,14 @@
     try {
       const perm = await Notification.requestPermission();
       if (perm !== 'granted') { toast('Notifications weren’t allowed'); return; }
+      if (!state.data || !state.data.reminders) await api('today');
       const key = state.data && state.data.reminders && state.data.reminders.vapidKey;
       const reg = await navigator.serviceWorker.ready;
       let sub = await reg.pushManager.getSubscription();
       if (sub) { try { await sub.unsubscribe(); } catch (e) { /* ignore */ } }
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
       await shareConnWithWorker();
-      await api('savePush', { subscription: sub.toJSON() });
+      await api('savePush', { subscription: sub.toJSON(), app: PUSH_APP, device: DEVICE });
       await refresh(true);
       toast('Notifications are on');
     } catch (e) {
@@ -1326,6 +1337,70 @@
       b.disabled = false;
       renderReminderStatus();
     }
+  }
+
+  // Tells the brain which app and device a notification address belongs to,
+  // for addresses saved before it kept track.
+  async function labelPushSub() {
+    if (!isConnected() || (SOLO && !PUSH_APP)) return;
+    const sub = await currentPushSub(); if (!sub) return;
+    const label = [sub.endpoint.slice(-40), PUSH_APP, DEVICE].join('|');
+    if (store.get('pushLabel', '') === label) return;
+    try { await api('savePush', { subscription: sub.toJSON(), app: PUSH_APP, device: DEVICE }); store.set('pushLabel', label); } catch (e) { /* next time */ }
+  }
+
+  // ───────────── The partner as his own app ─────────────
+  const codeFor = (conn) => btoa(JSON.stringify({ url: conn.url, key: conn.key }));
+  async function copyConnection() {
+    if (!isConnected()) { toast('Connect Tempo in Settings first.'); return; }
+    try { await navigator.clipboard.writeText(codeFor(state.conn)); toast('Copied. Paste it in Arnold’s app.'); }
+    catch (e) { toast('Couldn’t copy. Try again.'); }
+  }
+
+  // What's left to set up: connect, add to the Home Screen, notifications.
+  async function renderSolo() {
+    if (!SOLO) return;
+    const step = !isConnected() ? 'connect'
+      : !INSTALLED && /iPhone|iPad/.test(DEVICE) ? 'install'
+      : pushSupported() && Notification.permission === 'default' && !store.get('soloNoPush', false) ? 'push' : '';
+    $('#solo').hidden = !step; $('#composer').hidden = !!step;
+    $$('#solo [data-step]').forEach((x) => { x.hidden = x.dataset.step !== step; });
+    const photo = state.partner && state.partner.photo;
+    $('#soloFace').style.backgroundImage = photo ? `url(${photo})` : '';
+    if (step === 'install' && photo) soloIcon(photo);
+  }
+  // Safari reads the icon from the page when it's added, so his photo never has to be published.
+  async function soloIcon(photo) {
+    const img = new Image(); img.src = photo; await img.decode();
+    const c = document.createElement('canvas'); c.width = c.height = 180;
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, 180, 180);
+    const link = document.querySelector('link[rel="apple-touch-icon"]');
+    link.href = c.toDataURL('image/png');
+  }
+  async function soloConnect() {
+    const s = $('#soloStatus'), b = $('#soloPaste'); b.disabled = true; s.textContent = '';
+    const prev = state.conn;
+    try {
+      let text = $('#soloCode').value.trim();
+      if (!text) { try { text = await navigator.clipboard.readText(); } catch (e) { $('#soloCode').hidden = false; throw new Error('Paste the connection in the box, then tap Connect again.'); } }
+      let o = null;
+      try { o = JSON.parse(atob((text.match(/eyJ[A-Za-z0-9+/=_-]{20,}/) || [''])[0].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) { /* not a connection */ }
+      if (!o || !o.url || !o.key) throw new Error('That isn’t the connection. In Tempo, tap Arnold’s name, then Copy connection.');
+      s.textContent = 'Connecting…';
+      state.conn = check({ url: String(o.url), key: String(o.key) });
+      setPartner(await api('partner', { opened: true }));
+      store.set('conn', state.conn); $('#soloCode').value = ''; s.textContent = '';
+      await shareConnWithWorker(); shareFaceWithWorker();
+      renderPartner(true);
+    } catch (e) { state.conn = store.get('conn', null) || prev; s.textContent = e.message; }
+    b.disabled = false; renderSolo();
+  }
+  async function soloPush() {
+    const s = $('#soloStatus'), b = $('#soloPush'); b.disabled = true;
+    await turnOnNotifications();
+    b.disabled = false;
+    if (Notification.permission === 'denied') s.textContent = 'Notifications are blocked. Turn them on in iPhone Settings → Notifications → Arnold.';
+    renderSolo();
   }
 
   async function testReminder() {
@@ -1481,6 +1556,11 @@
     $('#settingsForm').addEventListener('submit', saveSettings);
     $('#sGeo').addEventListener('click', askForGeo);
     $('#pBack').addEventListener('click', () => setView('today'));
+    $('#pCopy').hidden = SOLO; $('#pBack').hidden = SOLO;
+    $('#pCopy').addEventListener('click', copyConnection);
+    $('#soloPaste').addEventListener('click', soloConnect);
+    $('#soloPush').addEventListener('click', soloPush);
+    $('#soloLater').addEventListener('click', () => { store.set('soloNoPush', true); renderSolo(); });
     $('#pPhotoBtn').addEventListener('click', () => $('#pPhoto').click());
     $('#pPhoto').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) setPartnerPhoto(f); });
     $('#pPhotoClear').addEventListener('click', () => setPartnerPhoto(null));
@@ -1608,9 +1688,10 @@
   refresh(true);
   if (state.view !== 'partner') refreshPartner(); // any opening of the app counts as being up
   handleLaunchParams();
+  renderSolo();
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
-    shareConnWithWorker(); shareFaceWithWorker();
+    shareConnWithWorker(); shareFaceWithWorker(); labelPushSub();
   }
 })();

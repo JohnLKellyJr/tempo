@@ -154,6 +154,8 @@ Make one more automation: **Alarm → Is Stopped → Any**, **Run Immediately**,
 - Everything it knows is in your private Google Sheet, in the tabs `partner_chat`, `partner_memory` and `partner_log`.
 - Check-ins are at 4 pm and 8:30 pm, with none after 10:30 pm. Ask it to change any of this, or the Instagram limits.
 - He's called Arnold: half old-school lifter, half Terminator, blunt, with the accent to match. Tell it how you want it to talk ("go harder on me", "less swearing") and it remembers.
+- He sticks to fitness: workouts, lifts, mobility, daily reps and staying off your phone. Your calendar and to-dos stay with Tempo.
+- **His own app:** in Tempo, tap his name, then **Copy connection**. In Safari, open your Tempo address with `arnold.html` on the end and tap **Paste connection**. Then **Share → Add to Home Screen**, open him from there, paste once more and turn on notifications. His messages then come from his own icon.
 - To change his picture, tap his name at the top of the chat, then **Change photo**. It's saved in your own Apps Script, not in this repo.
 - To use a different Claude model just for the partner, add a Script Property `PARTNER_MODEL`.
 
