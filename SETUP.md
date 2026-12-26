@@ -153,7 +153,7 @@ Make one more automation: **Alarm → Is Stopped → Any**, **Run Immediately**,
 
 - Everything it knows is in your private Google Sheet, in the tabs `partner_chat`, `partner_memory` and `partner_log`.
 - Check-ins are at 4 pm and 8:30 pm, with none after 10:30 pm. Ask it to change any of this, or the Instagram limits.
-- It talks like a blunt gym bro. Tell it how you want it to talk ("go harder on me", "less swearing") and it remembers.
+- He's called Arnold: half old-school lifter, half Terminator, and blunt. Tell it how you want it to talk ("go harder on me", "less swearing") and it remembers.
 - To use a different Claude model just for the partner, add a Script Property `PARTNER_MODEL`.
 
 ## On your Mac
