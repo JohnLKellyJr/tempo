@@ -352,6 +352,7 @@ function partnerContext_(now) {
     lines.push([e.when.replace('T', ' '), e.type, e.name, e.type === 'lift' ? liftText_(e) + (Number(e.sets) > 1 ? ' × ' + e.sets + ' sets' : '') : e.amount, e.note, 'id=' + e.id].filter(String).join(' | '));
   });
   lines.push('</log>', '<today>',
+    'His local time right now: ' + Utilities.formatDate(now, tz_(), "EEEE h:mm a"),
     'Up today: ' + (st.awake_day === partnerDay_(now) ? 'yes, since ' + (st.awake_at || 'earlier') : 'no sign of him yet'),
     'Time on distracting apps today: ' + app.minutes + ' min, opened ' + app.opens + ' times',
     'Settings: ' + JSON.stringify({ wake_by: s.wake_by || 'not set', quiet_from: s.quiet_from, check_ins: s.check_ins, app_limits: s.app_limits }),
@@ -387,7 +388,8 @@ function partnerPrompt_() {
     '- Use change_settings when he wants a different name for you, a wake-up time, check-in times, quiet hours or app limits, and set_habit to add, change or stop a habit.',
     '- He can also ask you for calendar events and to-dos, and you have the tools for those.',
     '- search_chat finds older messages when he refers to something you cannot see.',
-    '- Do not claim you did something unless the tool worked.'
+    '- Do not claim you did something unless the tool worked.',
+    '- His local time is given with each message. Never mention or imply any other time of day, such as saying he did something "at 10pm", unless he or the log says so.'
   ].join('\n');
 }
 

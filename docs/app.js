@@ -209,19 +209,23 @@
   // ───────────── Backend ─────────────
   // The phone's time zone, so the brain stamps times the way you see them.
   const LOCAL_TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })();
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const offline = (msg) => Object.assign(new Error(msg), { offline: true });
   async function api(action, payload = {}) {
     if (!isConnected()) throw new Error('Not connected');
-    let res;
-    try {
-      res = await fetch(state.conn.url, {
+    const send = () => fetch(state.conn.url, {
       method: 'POST',
       // text/plain avoids a CORS pre-flight, which Apps Script does not answer.
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(Object.assign({ key: state.conn.key, action, tz: LOCAL_TZ }, payload)),
       redirect: 'follow'
-      });
+    });
+    let res;
+    try {
+      // iPhones drop connections when an app is put away or just reopened. Loading is safe to repeat.
+      res = await send().catch((e) => { if (action !== 'today' && action !== 'partner') throw e; return wait(1500).then(send); });
     } catch (e) {
-      throw new Error('Couldn’t reach your Tempo brain. Check you’re online and that the web app URL is the one ending in /exec (not /dev).');
+      throw offline('Couldn’t reach your Tempo brain. Check you’re online and that the web app URL is the one ending in /exec (not /dev).');
     }
     if (!res.ok) throw new Error(`Server error (${res.status}). Check the web app URL ends in /exec.`);
     const raw = await res.text();
@@ -950,7 +954,10 @@
   async function refreshPartner() {
     if (!isConnected() || partnerWaiting) return;
     try { const res = await api('partner', { opened: true }); if (partnerWaiting) return; setPartner(res); partnerErr = ''; }
-    catch (e) { partnerErr = partnerProblem(e); }
+    catch (e) {
+      // A dropped background check isn't worth a warning: the next one catches up.
+      if (!e.offline || !state.partner) partnerErr = partnerProblem(e);
+    }
     renderPartner();
   }
 
@@ -981,6 +988,18 @@
     if (jump || changed) requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight));
   }
 
+  // The connection can drop while the partner is answering, even though the
+  // brain got the message. Look for it there before calling it a failure.
+  const timesSaid = (text) => ((state.partner && state.partner.messages) || []).filter((m) => m.role === 'user' && m.text.trim() === text).length;
+  async function foundAnswer(text, before) {
+    for (let i = 0; i < 5; i++) {
+      await wait(4000);
+      try { setPartner(await api('partner')); } catch (e) { continue; }
+      if (timesSaid(text) > before) return true;
+    }
+    return false;
+  }
+
   async function askPartner(text, file) {
     text = (text || '').trim();
     if (!text || busy) return false;
@@ -990,8 +1009,10 @@
     $('#prompt').value = ''; autoSize(); syncMic(); renderPartner(true);
     let ok = false;
     try {
-      const res = await api('partnerAsk', file ? { text, file } : { text });
-      setPartner(res); ok = true;
+      const before = timesSaid(text);
+      try { setPartner(await api('partnerAsk', file ? { text, file } : { text })); }
+      catch (e) { if (!e.offline || !(await foundAnswer(text, before))) throw e; }
+      ok = true;
       refresh(true); // it may have changed the calendar or to-dos
     } catch (e) {
       partnerErr = partnerProblem(e);
