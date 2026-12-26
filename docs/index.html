@@ -13,12 +13,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Tempo">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon-192.png?v=33">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=33">
+  <link rel="icon" href="icons/icon-192.png?v=34">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=34">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=33">
+  <link rel="stylesheet" href="styles.css?v=34">
 </head>
 <body>
   <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -121,8 +121,8 @@
         <button type="button" class="im-who" id="pWho" aria-expanded="false" aria-controls="pInfo">
           <span class="im-face" id="pFace" aria-hidden="true"></span>
           <span class="im-name"><b id="pName"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
-          <span class="im-sub" id="pSub"></span>
         </button>
+        <button type="button" class="im-sub" id="pSub" hidden></button>
         <div class="im-info" id="pInfo" hidden>
           <div class="p-habits" id="pHabits"></div>
           <div class="p-lifts" id="pLifts" hidden>
@@ -181,7 +181,8 @@
     </div>
     <input type="file" id="dockFile" accept="image/*,application/pdf,.pdf,.docx,.txt,.md,text/plain" hidden>
     <div class="dock-inner">
-      <button type="button" class="attach-btn dock-attach" id="dockAttach" aria-label="Attach a photo or file"><svg class="ico" viewBox="0 0 24 24"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg></button>
+      <button type="button" class="attach-btn dock-attach" id="dockAttach" aria-label="Attach a photo or file"><svg class="ico" viewBox="0 0 24 24"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg><svg class="ico ico-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <div class="dock-field">
       <textarea id="prompt" rows="1" placeholder="Ask Tempo" enterkeyhint="send" aria-label="Message Tempo"></textarea>
       <button type="button" class="mic" id="mic" aria-label="Speak">
         <span class="mic-glow" aria-hidden="true"></span>
@@ -189,6 +190,7 @@
         <svg viewBox="0 0 24 24" class="i-send"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>
         <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       </button>
+      </div>
     </div>
     <p class="dock-hint" id="dockHint"></p>
   </form>
@@ -264,12 +266,12 @@
         <button type="button" class="ghost-btn" id="sDisconnect">Use sample data</button>
         <button type="submit" class="primary-btn">Save &amp; connect</button>
       </div>
-      <p class="fine">Tempo talks only to your own Google Apps Script. Your web app URL and app key stay on this device. <span class="ver">Version 33</span></p>
+      <p class="fine">Tempo talks only to your own Google Apps Script. Your web app URL and app key stay on this device. <span class="ver">Version 34</span></p>
     </form>
   </section>
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="app.js?v=33"></script>
+  <script src="app.js?v=34"></script>
 </body>
 </html>

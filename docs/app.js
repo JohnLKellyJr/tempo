@@ -966,7 +966,7 @@
   const partnerName = () => (state.partner && state.partner.name) || 'Partner';
   function syncPlaceholder() {
     const p = state.view === 'partner';
-    $('#prompt').placeholder = p ? `Message ${partnerName()}` : dockFile ? 'Ask Tempo about it' : 'Ask Tempo';
+    $('#prompt').placeholder = p ? 'iMessage' : dockFile ? 'Ask Tempo about it' : 'Ask Tempo';
     $('#prompt').setAttribute('aria-label', p ? `Message ${partnerName()}` : 'Message Tempo');
   }
   function samplePartner() {
@@ -1018,7 +1018,10 @@
     $('#pPhotoClear').hidden = !photo;
     $('#pFace').textContent = pic ? '' : partnerName().trim().charAt(0).toUpperCase();
     const daily = habits.filter((h) => h.per === 'day');
-    $('#pSub').textContent = daily.length ? `${daily.filter((h) => h.done).length} of ${daily.length} done today` : '';
+    const doneToday = daily.filter((h) => h.done).length;
+    $('#pSub').hidden = !daily.length;
+    $('#pSub').textContent = `${doneToday}/${daily.length}`;
+    $('#pSub').setAttribute('aria-label', `${doneToday} of ${daily.length} done today. Show habits and lifts`);
     $('#pHabits').innerHTML = habits.map((h) => {
       const sub = h.times > 1 ? `${h.count}/${h.times}${h.per === 'week' ? ' this week' : ''}` : h.detail;
       const on = h.per === 'week' ? h.today || h.done : h.done;
@@ -1463,10 +1466,11 @@
     $('#pPhotoBtn').addEventListener('click', () => $('#pPhoto').click());
     $('#pPhoto').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) setPartnerPhoto(f); });
     $('#pPhotoClear').addEventListener('click', () => setPartnerPhoto(null));
-    $('#pWho').addEventListener('click', () => {
+    const toggleInfo = () => {
       const open = $('#pInfo').hidden;
       $('#pInfo').hidden = !open; $('#pWho').setAttribute('aria-expanded', open);
-    });
+    };
+    $('#pWho').addEventListener('click', toggleInfo); $('#pSub').addEventListener('click', toggleInfo);
     $('#sLook').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-v]'); if (!b) return;
       store.set('appearance', b.dataset.v); applyAppearance(); renderAppearance();
