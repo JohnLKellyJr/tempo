@@ -112,7 +112,37 @@
   // "sun" (the default) switches to light a little after sunrise and to dark
   // around dusk. "system" follows the phone; "light"/"dark" pin one look.
   const LIGHT_AFTER_SUNRISE = 30, DARK_AFTER_SUNSET = 20; // minutes
-  const DEFAULT_GEO = { lat: 39.74, lon: -104.99 }; // Denver, until the phone shares a location
+  // Where are we? Best: the phone's location (once allowed). Otherwise a good
+  // guess from the phone's time zone, so sun times follow you when you travel.
+  const TZ_GEO = {
+    'America/Denver': [39.74, -104.99], 'America/Boise': [43.62, -116.2], 'America/Phoenix': [33.45, -112.07],
+    'America/Los_Angeles': [34.05, -118.24], 'America/Chicago': [41.88, -87.63], 'America/New_York': [40.71, -74.01],
+    'America/Detroit': [42.33, -83.05], 'America/Anchorage': [61.22, -149.9], 'Pacific/Honolulu': [21.31, -157.86],
+    'America/Toronto': [43.65, -79.38], 'America/Vancouver': [49.28, -123.12], 'America/Edmonton': [53.55, -113.49],
+    'America/Mexico_City': [19.43, -99.13], 'America/Sao_Paulo': [-23.55, -46.63], 'America/Argentina/Buenos_Aires': [-34.6, -58.38],
+    'Europe/London': [51.51, -0.13], 'Europe/Dublin': [53.35, -6.26], 'Europe/Paris': [48.86, 2.35], 'Europe/Berlin': [52.52, 13.4],
+    'Europe/Madrid': [40.42, -3.7], 'Europe/Rome': [41.9, 12.5], 'Europe/Amsterdam': [52.37, 4.9], 'Europe/Athens': [37.98, 23.73],
+    'Africa/Johannesburg': [-26.2, 28.05], 'Asia/Dubai': [25.2, 55.27], 'Asia/Kolkata': [28.61, 77.21], 'Asia/Singapore': [1.35, 103.82],
+    'Asia/Bangkok': [13.76, 100.5], 'Asia/Hong_Kong': [22.32, 114.17], 'Asia/Shanghai': [31.23, 121.47], 'Asia/Tokyo': [35.68, 139.69],
+    'Asia/Seoul': [37.57, 126.98], 'Australia/Perth': [-31.95, 115.86], 'Australia/Adelaide': [-34.93, 138.6],
+    'Australia/Brisbane': [-27.47, 153.03], 'Australia/Sydney': [-33.87, 151.21], 'Australia/Melbourne': [-37.81, 144.96],
+    'Pacific/Auckland': [-36.85, 174.76], 'Pacific/Chatham': [-43.95, -176.55], 'Pacific/Fiji': [-18.14, 178.44]
+  };
+  const SOUTH = /^(Australia|Antarctica)\/|^Pacific\/(Auckland|Chatham|Fiji|Tongatapu|Apia|Noumea|Efate)|^America\/(Argentina|Sao_Paulo|Santiago|Montevideo|Lima|La_Paz|Asuncion)|^Africa\/(Johannesburg|Maputo|Harare|Windhoek|Lusaka|Gaborone)|^Indian\/(Mauritius|Reunion)/;
+  const phoneTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } };
+  function tzGeo(now) {
+    const tz = phoneTz();
+    if (TZ_GEO[tz]) return { lat: TZ_GEO[tz][0], lon: TZ_GEO[tz][1], guess: true };
+    // Unknown zone: longitude from the clock's offset from UTC, latitude from the hemisphere.
+    return { lat: SOUTH.test(tz) ? -35 : 40, lon: Math.max(-180, Math.min(180, -now.getTimezoneOffset() / 4)), guess: true };
+  }
+  function currentGeo(now) {
+    const saved = store.get('geo', null);
+    // A saved spot only counts while the phone is still in the same time zone,
+    // so flying somewhere new doesn't leave Tempo on the old sunset.
+    if (saved && saved.tz === phoneTz()) return saved;
+    return tzGeo(now);
+  }
   // Sunrise and sunset for a date and place (NOAA's simplified formula), as Dates.
   function sunTimes(date, lat, lon) {
     const rad = Math.PI / 180;
@@ -127,23 +157,31 @@
     return { rise: at(720 - 4 * (lon + h) - eqt), set: at(720 - 4 * (lon - h) - eqt) };
   }
   function themeWindow(now) {
-    const geo = store.get('geo', null) || DEFAULT_GEO;
+    const geo = currentGeo(now);
     const { rise, set } = sunTimes(now, geo.lat, geo.lon);
     return { light: new Date(rise.getTime() + LIGHT_AFTER_SUNRISE * 60000), dark: new Date(set.getTime() + DARK_AFTER_SUNSET * 60000) };
   }
-  // Use the phone's real location for sun times, but only if it's already
-  // allowed, so Tempo never pops up a location prompt on its own.
+  // Use the phone's real location for sun times. On its own Tempo only reads
+  // it if it's already allowed (never pops up a prompt); the "Use my exact
+  // location" button in Settings asks once.
+  function saveGeo(pos) {
+    store.set('geo', { lat: +pos.coords.latitude.toFixed(2), lon: +pos.coords.longitude.toFixed(2), tz: phoneTz() });
+    applyAppearance();
+    if (!$('#settingsSheet').hidden) renderAppearance();
+  }
   function refreshGeo() {
     try {
       if (!navigator.permissions || !navigator.geolocation) return;
       navigator.permissions.query({ name: 'geolocation' }).then((r) => {
         if (r.state !== 'granted') return;
-        navigator.geolocation.getCurrentPosition((pos) => {
-          store.set('geo', { lat: +pos.coords.latitude.toFixed(2), lon: +pos.coords.longitude.toFixed(2) });
-          applyAppearance();
-        }, () => {}, { maximumAge: 6 * 3600000, timeout: 10000 });
+        navigator.geolocation.getCurrentPosition(saveGeo, () => {}, { maximumAge: 3 * 3600000, timeout: 10000 });
       }).catch(() => {});
     } catch (e) { /* ignore */ }
+  }
+  function askForGeo() {
+    if (!navigator.geolocation) { toast('This phone can’t share its location with Tempo.'); return; }
+    navigator.geolocation.getCurrentPosition((pos) => { saveGeo(pos); toast('Got it. Sun times now use your exact location.'); },
+      () => toast('Location wasn’t shared. Tempo will keep guessing from your time zone.'), { maximumAge: 600000, timeout: 15000 });
   }
   function applyAppearance() {
     const mode = store.get('appearance', 'sun');
@@ -165,8 +203,10 @@
     const mode = store.get('appearance', 'sun');
     document.querySelectorAll('#sLook button').forEach((b) => b.classList.toggle('on', b.dataset.v === mode));
     const w = themeWindow(new Date());
-    $('#sLookText').textContent = mode === 'sun' ? `Light from ${clockText(w.light)}, dark from ${clockText(w.dark)} today.`
+    const g = currentGeo(new Date());
+    $('#sLookText').textContent = mode === 'sun' ? `Light from ${clockText(w.light)}, dark from ${clockText(w.dark)} today` + (g.guess ? ', based on your time zone.' : ', based on your location.')
       : mode === 'system' ? 'Follows your phone’s light or dark setting.' : `Always ${mode}.`;
+    $('#sGeo').hidden = mode !== 'sun' || !g.guess;
   }
 
   // ───────────── Sample data (preview before connecting) ─────────────
@@ -1368,6 +1408,7 @@
     $('#openSettings').addEventListener('click', openSettings);
     $('#demoConnect').addEventListener('click', openSettings);
     $('#settingsForm').addEventListener('submit', saveSettings);
+    $('#sGeo').addEventListener('click', askForGeo);
     $('#sLook').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-v]'); if (!b) return;
       store.set('appearance', b.dataset.v); applyAppearance(); renderAppearance();
@@ -1391,7 +1432,7 @@
     });
     bindPullToSync();
 
-    document.addEventListener('visibilitychange', () => { if (document.hidden) endListening(); else { refresh(true); refreshPartner(); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) endListening(); else { refreshGeo(); applyAppearance(); refresh(true); refreshPartner(); } });
     setInterval(() => { if (document.hidden) return; render(); if (state.view === 'partner') refreshPartner(); }, 60000); // keep countdowns and the partner chat fresh
   }
 
