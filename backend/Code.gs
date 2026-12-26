@@ -780,13 +780,21 @@ function sendTodoReminders_(now) {
       // If sending fails, leave it unmarked so the next check tries again.
       try { notify_({
         title: t.title,
-        message: t.notes || ('Reminder from Tempo' + (t.due && t.due > fmt_(now).slice(0, 10) ? ' · due ' + niceDay_(t.due) : '')),
+        message: dueLine_(t, fmt_(now).slice(0, 10))
       }); } catch (err) { Logger.log('⚠️ Could not send "' + t.title + '", will retry: ' + err); return; }
     }
     var lock = LockService.getScriptLock(); lock.waitLock(10000);
     try { todoSheet_().getRange(t.row, TODO_HEADERS.indexOf('reminded') + 1).setValue(fmt_(now)); }
     finally { lock.releaseLock(); }
   });
+}
+
+/** "Due today at 5:00 PM", "Due Fri Jan 2", or nothing if it has no due date. */
+function dueLine_(t, today) {
+  if (!t.due) return '';
+  var time = t.due_time ? ' at ' + clock_(t.due + 'T' + t.due_time) : '';
+  if (t.due < today) return 'Overdue';
+  return 'Due ' + (t.due === today ? 'today' : niceDay_(t.due + 'T12:00')) + time;
 }
 
 /** Calendar events starting soon. */
@@ -804,7 +812,7 @@ function sendEventReminders_(now, props) {
       var mins = Math.round((start - now) / 60000);
       try { notify_({
         title: e.title,
-        message: (mins <= 1 ? 'Starting now' : 'In ' + mins + ' min') + ' · ' + niceTime_(e.start).replace(/^\w+ /, '') + (e.location ? ' · ' + e.location : '')
+        message: (mins <= 1 ? 'Starting now' : 'In ' + mins + ' min') + ' · ' + clock_(e.start)
       }); } catch (err) { Logger.log('⚠️ Could not send "' + e.title + '", will retry: ' + err); return; }
       sent[key] = e.start;
     });
@@ -846,16 +854,15 @@ function morningRundown_(today) {
   var open = listTodos_(false).filter(function (t) { return !t.parent; });
   var dueToday = open.filter(function (t) { return t.due === today; });
   var overdue = open.filter(function (t) { return t.due && t.due < today; });
-  var lines = [];
-  if (events.length) {
-    lines.push(events.length + (events.length === 1 ? ' event' : ' events') + ', first: ' + events[0].title + ' at ' + niceTime_(events[0].start).replace(/^\w+ /, '') + '.');
-  }
-  if (dueToday.length) lines.push('Due today: ' + dueToday.slice(0, 3).map(function (t) { return t.title; }).join(', ') + (dueToday.length > 3 ? ' +' + (dueToday.length - 3) + ' more' : '') + '.');
-  if (overdue.length) lines.push(overdue.length + ' overdue: ' + overdue[0].title + (overdue.length > 1 ? ' and more' : '') + '.');
-  return lines.join('\n');
+  // Just the counts. The Today screen has the details.
+  var parts = [];
+  if (events.length) parts.push(events.length + (events.length === 1 ? ' event' : ' events'));
+  if (dueToday.length) parts.push(dueToday.length + ' due today');
+  if (overdue.length) parts.push(overdue.length + ' overdue');
+  return parts.join(' · ');
 }
 
-/** Evening recap, once a day: what got done, what's left, and tomorrow. */
+/** Evening recap, once a day: how much got done and what's left. */
 function sendEvening_(now, props) {
   var hour = hourProp_('EVENING_HOUR', DEFAULT_EVENING_HOUR);
   var today = fmt_(now).slice(0, 10);
@@ -870,13 +877,8 @@ function eveningRecap_(today) {
   var all = readTodos_();
   var done = all.filter(function (t) { return t.done && t.completed && t.completed.slice(0, 10) === today; });
   var left = all.filter(function (t) { return !t.done && !t.parent && t.due && t.due <= today; });
-  var tomorrow = fmt_(new Date(parseLocal_(today + 'T12:00').getTime() + 86400000)).slice(0, 10);
-  var first = weekEvents_().filter(function (e) { return e.start.slice(0, 10) === tomorrow && !e.all_day; })[0];
-  var lines = [];
-  lines.push(done.length ? 'You finished ' + done.length + (done.length === 1 ? ' thing' : ' things') + ' today. Nice work.' : 'A quiet day. Tomorrow is a fresh start.');
-  if (left.length) lines.push('Still open: ' + left[0].title + (left.length > 1 ? ' +' + (left.length - 1) + ' more' : '') + '.');
-  if (first) lines.push('Tomorrow starts with ' + first.title + ' at ' + niceTime_(first.start).replace(/^\w+ /, '') + '.');
-  return lines.join('\n');
+  if (!done.length && !left.length) return 'All clear for tonight';
+  return done.length + ' done' + (left.length ? ' · ' + left.length + ' still open' : '');
 }
 
 function hourProp_(name, dflt) {
@@ -915,6 +917,7 @@ function cleanRemind_(v) {
 }
 
 function niceTime_(s) { return Utilities.formatDate(parseLocal_(s), tz_(), 'EEE h:mm a'); }
+function clock_(s) { return Utilities.formatDate(parseLocal_(s), tz_(), 'h:mm a'); }
 function niceDay_(s) { return Utilities.formatDate(parseLocal_(s), tz_(), 'EEE MMM d'); }
 
 /* ═════════════════════════ Tempo's own notifications (Web Push) ═════════════════════════ */
