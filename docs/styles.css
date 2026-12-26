@@ -514,6 +514,9 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .p-habit.on i { background: var(--good); border-color: var(--good); }
 .p-habit.on i svg { opacity: 1; }
 .p-habit.on { color: var(--text-2); }
+.p-photo { display: flex; justify-content: center; gap: 20px; margin-top: 8px; }
+.p-photo button { min-height: 44px; padding: 0 8px; font-size: 15px; color: #0a7cff; }
+.p-photo button:disabled { opacity: .5; }
 .p-lifts h2 { margin: 4px 0 6px; font-size: 13px; font-weight: 600; color: var(--im-dim); }
 .p-lifts ul { list-style: none; margin: 0; padding: 0; }
 .p-lifts li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14.5px; }
@@ -534,7 +537,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .im-back svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .im-who { display: flex; flex-direction: column; align-items: center; margin: 0 auto; padding: 8px 20px; color: inherit; }
 .im-face { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(#a6abb8, #858994); color: #fff; font-size: 21px; font-weight: 600; }
-.im-face.pic { background: url(icons/arnold.svg?v=31) center / cover; }
+.im-face.pic { background: url(icons/arnold.svg?v=32) center / cover; }
 .im-name { display: inline-flex; align-items: center; gap: 2px; margin-top: 4px; font-size: 12.5px; }
 .im-name b { font-weight: 500; }
 .im-name svg { width: 10px; height: 10px; fill: none; stroke: var(--im-dim); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }

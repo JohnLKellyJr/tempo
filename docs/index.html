@@ -13,12 +13,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Tempo">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon-192.png?v=31">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=31">
+  <link rel="icon" href="icons/icon-192.png?v=32">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=32">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=31">
+  <link rel="stylesheet" href="styles.css?v=32">
 </head>
 <body>
   <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -128,6 +128,11 @@
           <div class="p-lifts" id="pLifts" hidden>
             <h2>Best lifts</h2>
             <ul id="pLiftList"></ul>
+          </div>
+          <div class="p-photo">
+            <button type="button" id="pPhotoBtn">Change photo</button>
+            <button type="button" id="pPhotoClear" hidden>Remove photo</button>
+            <input type="file" id="pPhoto" accept="image/*" hidden>
           </div>
         </div>
       </header>
@@ -259,12 +264,12 @@
         <button type="button" class="ghost-btn" id="sDisconnect">Use sample data</button>
         <button type="submit" class="primary-btn">Save &amp; connect</button>
       </div>
-      <p class="fine">Tempo talks only to your own Google Apps Script. Your web app URL and app key stay on this device. <span class="ver">Version 31</span></p>
+      <p class="fine">Tempo talks only to your own Google Apps Script. Your web app URL and app key stay on this device. <span class="ver">Version 32</span></p>
     </form>
   </section>
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="app.js?v=31"></script>
+  <script src="app.js?v=32"></script>
 </body>
 </html>
