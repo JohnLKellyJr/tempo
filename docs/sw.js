@@ -1,5 +1,5 @@
 // Tempo service worker: makes the app open instantly and work offline (showing the last data it saw).
-const CACHE = 'tempo-v26';
+const CACHE = 'tempo-v27';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -29,6 +29,18 @@ self.addEventListener('fetch', (e) => {
 // what to show, using the connection the app shared in Cache Storage.
 self.addEventListener('push', (e) => { e.waitUntil(showReminders()); });
 
+// Keeps a notification to one short line: the first line, then as many whole
+// sentences as fit. The full text is in the app, one tap away.
+const MAX_BODY = 90;
+function shortBody(text) {
+  const line = String(text || '').trim().split('\n')[0].trim();
+  if (line.length <= MAX_BODY) return line;
+  const cut = line.slice(0, MAX_BODY);
+  const sentence = cut.match(/^.*[.!?](?=\s)/);
+  if (sentence && sentence[0].length >= 20) return sentence[0];
+  return cut.replace(/\s+\S*$/, '').replace(/[\s,;:·-]+$/, '') + '…';
+}
+
 async function showReminders() {
   const opts = { icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' };
   let items = [];
@@ -51,8 +63,8 @@ async function showReminders() {
     }
   } catch (err) { /* fall through to a plain notification */ }
   // iPhone requires every push to show something.
-  if (!items.length) return self.registration.showNotification('Tempo', Object.assign({ body: 'You have a reminder. Tap to open Tempo.', tag: 'tempo' }, opts));
-  return Promise.all(items.map((i) => self.registration.showNotification(i.title, Object.assign({ body: i.body || '', tag: i.id, data: { view: i.view || '' } }, opts))));
+  if (!items.length) return self.registration.showNotification('Tempo', Object.assign({ body: 'You have a reminder', tag: 'tempo' }, opts));
+  return Promise.all(items.map((i) => self.registration.showNotification(i.title, Object.assign({ body: shortBody(i.body), tag: i.id, data: { view: i.view || '' } }, opts))));
 }
 
 // Tapping a notification opens (or brings forward) the Tempo app itself.
