@@ -125,11 +125,12 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .link { color: var(--accent); font-weight: 600; font-size: 14px; padding: 4px 6px; }
 
 /* Segmented control */
-.segmented { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); margin-bottom: 18px; }
+.segmented { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); margin-bottom: 18px; }
 .seg { position: relative; z-index: 1; padding: 9px 0; font-weight: 600; font-size: 14px; color: var(--text-2); transition: color .2s; }
 .seg.active { color: var(--text); }
-.seg-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 10px; background: var(--thumb); box-shadow: var(--shadow); transition: transform .35s cubic-bezier(.2, .9, .2, 1); }
+.seg-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3); border-radius: 10px; background: var(--thumb); box-shadow: var(--shadow); transition: transform .35s cubic-bezier(.2, .9, .2, 1); }
 .segmented[data-active="tasks"] .seg-thumb { transform: translateX(100%); }
+.segmented[data-active="partner"] .seg-thumb { transform: translateX(200%); }
 
 /* Cards */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4); }
@@ -501,3 +502,24 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .tag.high { color: var(--pri-text); background: var(--pri); font-weight: 750; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; gap: 3px; padding: 2px 8px 2px 6px; box-shadow: 0 2px 8px -2px rgba(255, 90, 50, .5); }
 .tag.high svg { width: 11px; height: 11px; stroke-width: 3; }
 .check.pri-high { border-color: var(--pri); border-width: 2px; }
+
+
+/* Partner: today's habits on top, then the chat */
+.seg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.p-habits { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.p-habit { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px 8px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 14.5px; font-weight: 600; text-align: left; }
+.p-habit i { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1.8px solid var(--text-3); display: grid; place-items: center; }
+.p-habit i svg { width: 12px; height: 12px; stroke-width: 3; opacity: 0; color: #fff; }
+.p-habit small { font-size: 12.5px; font-weight: 500; color: var(--text-2); }
+.p-habit.on i { background: var(--good); border-color: var(--good); }
+.p-habit.on i svg { opacity: 1; }
+.p-habit.on { color: var(--text-2); }
+.p-lifts { padding: 0 16px; margin-bottom: 18px; border-radius: 18px; }
+.p-lifts summary { padding: 13px 0; font-size: 14.5px; font-weight: 650; cursor: pointer; }
+.p-lifts ul { list-style: none; margin: 0; padding: 0 0 10px; }
+.p-lifts li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14.5px; }
+.p-lifts li b { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.p-chat .msg { white-space: pre-wrap; overflow-wrap: anywhere; }
+.p-chat .when { align-self: center; margin: 8px 0 0; font-size: 12px; color: var(--text-3); }
+.p-chat .msg.typing { color: var(--text-3); }
+.p-chat .msg.failed { align-self: flex-start; background: rgba(229, 72, 77, .1); color: var(--danger); }

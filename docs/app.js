@@ -19,6 +19,7 @@
     data: store.get('snapshot', null),      // { events, todos, now }
     history: store.get('history', []),      // [{ role, text }]
     view: store.get('view', 'today'),
+    partner: store.get('partner', null),   // { name, messages, habits, lifts, app }
     expanded: store.get('expanded', []),   // task ids whose steps are unfolded
     pinned: null,                          // step picked from the momentum nudge
     doneOpen: false,
@@ -538,7 +539,7 @@
     $('#dockFileChip').hidden = !f;
     $('#dockFileName').textContent = f ? f.name : '';
     $('#dockAttach').classList.toggle('on', !!f);
-    $('#prompt').placeholder = f ? 'Ask Tempo about it' : 'Ask Tempo';
+    syncPlaceholder();
     if (!f) $('#dockFile').value = '';
     syncMic();
   }
@@ -551,6 +552,11 @@
     endListening();
     const text = (raw || '').trim();
     const f = dockFile;
+    if (state.view === 'partner') {
+      const sent = await askPartner(text || (f ? 'Look at this.' : ''), f);
+      if (sent && f && dockFile === f) setDockFile(null);
+      return sent;
+    }
     if (!f) return ask(text);
     const msg = text
       ? `${text}\n\n(Attached file: ${f.name})`
@@ -696,6 +702,9 @@
     $('.segmented').dataset.active = v;
     $('#view-today').hidden = v !== 'today';
     $('#view-tasks').hidden = v !== 'tasks';
+    $('#view-partner').hidden = v !== 'partner';
+    syncPlaceholder();
+    if (v === 'partner') { hideReply(); renderPartner(true); refreshPartner(); }
   }
 
   // ───────────── Task actions ─────────────
@@ -901,6 +910,113 @@
       ? state.history.map((m) => `<div class="msg ${m.role}">${esc(m.text)}</div>`).join('')
       : '<p class="empty-note">No messages yet.</p>';
     const sheet = $('#chatSheet'); sheet.scrollTop = sheet.scrollHeight;
+  }
+
+  // ───────────── Partner ─────────────
+  // A separate chat. The brain keeps the messages, so they're the same on
+  // every device and include the ones the partner sends first.
+  let partnerErr = '', partnerWaiting = '';
+  const partnerName = () => (state.partner && state.partner.name) || 'Partner';
+  function syncPlaceholder() {
+    const p = state.view === 'partner';
+    $('#prompt').placeholder = p ? `Message ${partnerName()}` : dockFile ? 'Ask Tempo about it' : 'Ask Tempo';
+    $('#prompt').setAttribute('aria-label', p ? `Message ${partnerName()}` : 'Message Tempo');
+  }
+  function samplePartner() {
+    const at = (h, m) => dayKey(new Date()) + `T${pad(h)}:${pad(m)}`;
+    return {
+      name: 'Partner',
+      habits: [
+        { name: 'Workout', detail: '', per: 'week', times: 4, count: 2, today: false, done: false },
+        { name: 'Stretch', detail: '10 min', per: 'day', times: 1, count: 1, today: true, done: true }
+      ],
+      lifts: [{ name: 'Front squat', text: '135 lb × 5', when: dayKey(new Date()) }],
+      messages: [
+        { role: 'assistant', text: 'You’re up. Stretch first, then the gym. Phone stays in your bag.', ts: at(7, 2) },
+        { role: 'user', text: 'stretching done', ts: at(7, 30) },
+        { role: 'assistant', text: 'Good. That’s one. Workout still isn’t done, so when are you going?', ts: at(7, 30) }
+      ]
+    };
+  }
+  const partnerData = () => (isConnected() ? state.partner : (samplePartner._d = samplePartner._d || samplePartner()));
+
+  function setPartner(res) {
+    if (!res || !res.partner) return;
+    state.partner = res.partner; store.set('partner', state.partner);
+  }
+  function partnerProblem(e) {
+    return /Unknown action/.test(e.message) ? 'Your partner isn’t set up yet. Follow Part 7 of the setup guide to add it to Apps Script.' : e.message;
+  }
+  async function refreshPartner() {
+    if (!isConnected() || partnerWaiting) return;
+    try { const res = await api('partner', { opened: true }); if (partnerWaiting) return; setPartner(res); partnerErr = ''; }
+    catch (e) { partnerErr = partnerProblem(e); }
+    renderPartner();
+  }
+
+  function renderPartner(jump) {
+    const p = partnerData();
+    $('#partnerTab').textContent = partnerName();
+    if (state.view !== 'partner') return;
+    syncPlaceholder();
+    const habits = (p && p.habits) || [], lifts = (p && p.lifts) || [];
+    $('#pHabits').innerHTML = habits.map((h) => {
+      const sub = h.times > 1 ? `${h.count}/${h.times}${h.per === 'week' ? ' this week' : ''}` : h.detail;
+      const on = h.per === 'week' ? h.today || h.done : h.done;
+      return `<button type="button" class="p-habit${on ? ' on' : ''}" data-habit="${esc(h.name)}" aria-pressed="${on}"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span>${esc(h.name)}${sub ? ` <small>${esc(sub)}</small>` : ''}</span></button>`;
+    }).join('');
+    $('#pLifts').hidden = !lifts.length;
+    $('#pLiftList').innerHTML = lifts.map((l) => `<li><span>${esc(l.name)}</span><b>${esc(l.text)}</b></li>`).join('');
+
+    let last = null;
+    let html = ((p && p.messages) || []).map((m) => {
+      const t = parse(m.ts), gap = !last || t - last > 3600000 || dayKey(t) !== dayKey(last);
+      last = t;
+      return (gap ? `<p class="when">${esc(relDay(dayKey(t)))} ${esc(timeFull(t))}</p>` : '') + `<div class="msg ${m.role === 'user' ? 'user' : 'assistant'}">${esc(m.text)}</div>`;
+    }).join('');
+    if (partnerWaiting) html += `<div class="msg user">${esc(partnerWaiting)}</div><div class="msg assistant typing">typing…</div>`;
+    if (partnerErr) html += `<div class="msg failed">${esc(partnerErr)}</div>`;
+    const box = $('#pChat'), changed = box._html !== html;
+    if (changed) { box._html = html; box.innerHTML = html || '<p class="empty-note">Tell it what you’re working towards. It remembers from here on.</p>'; }
+    if (jump || changed) requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  }
+
+  async function askPartner(text, file) {
+    text = (text || '').trim();
+    if (!text || busy) return false;
+    if (!isConnected()) { toast('Connect Tempo in Settings to talk to your partner.'); return false; }
+    busy = true; partnerErr = ''; partnerWaiting = file ? `${text} 📎` : text;
+    $('#mic').classList.add('thinking');
+    $('#prompt').value = ''; autoSize(); syncMic(); renderPartner(true);
+    let ok = false;
+    try {
+      const res = await api('partnerAsk', file ? { text, file } : { text });
+      setPartner(res); ok = true;
+      refresh(true); // it may have changed the calendar or to-dos
+    } catch (e) {
+      partnerErr = partnerProblem(e);
+      if (!$('#prompt').value) { $('#prompt').value = text; autoSize(); } // don't lose what was typed
+    } finally {
+      busy = false; partnerWaiting = '';
+      $('#mic').classList.remove('thinking'); syncMic();
+    }
+    renderPartner(true);
+    return ok;
+  }
+
+  async function tickHabit(name) {
+    const h = ((partnerData() || {}).habits || []).find((x) => x.name === name); if (!h) return;
+    // A daily habit done several times counts up until it's finished; tapping again takes one off.
+    const done = h.per === 'week' ? !h.today : !h.done;
+    h.count = Math.max(0, h.count + (done ? 1 : -1));
+    h.today = h.per === 'week' ? done : h.count > 0;
+    h.done = h.count >= h.times;
+    if (navigator.vibrate) navigator.vibrate(done ? [8, 40, 12] : 8);
+    renderPartner();
+    if (!isConnected()) return;
+    try { setPartner(await api('partnerHabit', { name, done })); }
+    catch (e) { toast(partnerProblem(e)); await refreshPartner(); }
+    renderPartner();
   }
 
   // ───────────── Voice ─────────────
@@ -1179,6 +1295,9 @@
       if (swipeY != null && e.changedTouches[0].clientY - swipeY > 40) hideReply();
       swipeY = null;
     }, { passive: true });
+    $('#pHabits').addEventListener('click', (e) => { const b = e.target.closest('[data-habit]'); if (b) tickHabit(b.dataset.habit); });
+    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.view === 'partner') setView('partner'); });
+
     $('#openChat').addEventListener('click', () => { renderChat(); openSheet('chat'); });
     $('#clearChat').addEventListener('click', () => { state.history = []; store.set('history', []); renderChat(); });
 
@@ -1236,7 +1355,7 @@
     $('#sRemOn').addEventListener('click', turnOnNotifications);
     $('#sRemTest').addEventListener('click', testReminder);
     $('#sDisconnect').addEventListener('click', () => {
-      state.conn = null; state.data = null; store.del('conn'); store.del('snapshot'); shareConnWithWorker();
+      state.conn = null; state.data = null; state.partner = null; store.del('conn'); store.del('snapshot'); store.del('partner'); shareConnWithWorker();
       closeSheets(); render(); toast('Disconnected');
     });
 
@@ -1251,8 +1370,8 @@
     });
     bindPullToSync();
 
-    document.addEventListener('visibilitychange', () => { if (document.hidden) endListening(); else refresh(true); });
-    setInterval(() => { if (!document.hidden) render(); }, 60000); // keep countdowns fresh
+    document.addEventListener('visibilitychange', () => { if (document.hidden) endListening(); else { refresh(true); refreshPartner(); } });
+    setInterval(() => { if (document.hidden) return; render(); if (state.view === 'partner') refreshPartner(); }, 60000); // keep countdowns and the partner chat fresh
   }
 
   // ───────────── Pull down to sync ─────────────
@@ -1335,6 +1454,7 @@
       history.replaceState(null, '', location.pathname);
       openSettings(); $('#sUrl').value = code;
     }
+    if (params.get('view') === 'partner') { history.replaceState(null, '', location.pathname); setView('partner'); }
     const q = params.get('q');
     if (q) { history.replaceState(null, '', location.pathname); setTimeout(() => ask(q), 300); }
     if (params.get('listen') === '1') { history.replaceState(null, '', location.pathname); setTimeout(startListening, 400); }
@@ -1344,6 +1464,7 @@
   setView(state.view);
   render();
   refresh(true);
+  if (state.view !== 'partner') refreshPartner(); // any opening of the app counts as being up
   handleLaunchParams();
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

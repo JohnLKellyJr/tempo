@@ -131,8 +131,11 @@ function doPost(e) {
         return json_({ ok: true, devices: pushSubs_().length });
       case 'pendingPush':
         return json_({ ok: true, items: pendingPush_(Number(body.since) || 0) });
-      default:
-        return json_({ ok: false, error: 'Unknown action: ' + action });
+      default: {
+        // The accountability partner lives in Partner.gs.
+        var partner = typeof partnerAction_ === 'function' ? partnerAction_(action, body) : null;
+        return json_(partner || { ok: false, error: 'Unknown action: ' + action });
+      }
     }
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message || err) });
@@ -207,13 +210,21 @@ function ask_(text, history, file) {
   messages.push({ role: 'user', content: content });
 
   var changes = [];
+  var reply = converse_(messages, {}, function (name, input) { return runTool_(name, input, changes); });
+
+  if (changes.some(function (c) { return c.type === 'event'; })) clearEventCache_();
+  var snap = snapshot_();
+  snap.reply = reply || 'Done.';
+  snap.changes = changes;
+  return snap;
+}
+
+/** Talks to Claude until it's done using tools, and returns its last words. */
+function converse_(messages, opts, runTool) {
   var reply = '';
   for (var round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    var res = callClaude_(messages);
-    if (res.stop_reason === 'refusal') {
-      reply = "Sorry, I can't help with that one.";
-      break;
-    }
+    var res = callClaude_(messages, opts);
+    if (res.stop_reason === 'refusal') return "Sorry, I can't help with that one.";
     messages.push({ role: 'assistant', content: res.content });
     var toolUses = res.content.filter(function (b) { return b.type === 'tool_use'; });
     reply = res.content.filter(function (b) { return b.type === 'text'; })
@@ -222,7 +233,7 @@ function ask_(text, history, file) {
 
     var results = toolUses.map(function (t) {
       try {
-        var out = runTool_(t.name, t.input || {}, changes);
+        var out = runTool(t.name, t.input || {});
         return { type: 'tool_result', tool_use_id: t.id, content: JSON.stringify(out) };
       } catch (err) {
         return { type: 'tool_result', tool_use_id: t.id, is_error: true, content: String(err && err.message || err) };
@@ -230,12 +241,7 @@ function ask_(text, history, file) {
     });
     messages.push({ role: 'user', content: results });
   }
-
-  if (changes.some(function (c) { return c.type === 'event'; })) clearEventCache_();
-  var snap = snapshot_();
-  snap.reply = reply || 'Done.';
-  snap.changes = changes;
-  return snap;
+  return reply;
 }
 
 /**
@@ -285,19 +291,21 @@ function docxText_(bytes) {
     .replace(/\n{3,}/g, '\n\n');
 }
 
-function callClaude_(messages) {
+/** opts (all optional): system, model, tools (null for none). */
+function callClaude_(messages, opts) {
+  opts = opts || {};
   var key = PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY');
   if (!key) throw new Error('Add your Claude API key in Apps Script → Project Settings → Script Properties (ANTHROPIC_API_KEY).');
-  var model = PropertiesService.getScriptProperties().getProperty('MODEL') || DEFAULT_MODEL;
+  var model = opts.model || PropertiesService.getScriptProperties().getProperty('MODEL') || DEFAULT_MODEL;
 
   var payload = {
     model: model,
     max_tokens: 8000,
-    system: systemPrompt_(),
-    tools: TOOLS,
+    system: opts.system || systemPrompt_(),
     output_config: { effort: 'low' },
     messages: messages
   };
+  if (opts.tools !== null) payload.tools = opts.tools || TOOLS;
   var headers = { 'x-api-key': key, 'anthropic-version': API_VERSION };
   // Opus/Sonnet: if a safety check declines, let Anthropic retry on a fallback model.
   if (/opus|sonnet|fable/.test(model)) {
@@ -756,6 +764,7 @@ function sendReminders() {
   safely_('event reminders', function () { sendEventReminders_(now, props); });
   safely_('morning rundown', function () { sendMorning_(now, props); });
   safely_('evening recap', function () { sendEvening_(now, props); });
+  if (typeof partnerTick_ === 'function') safely_('partner', function () { partnerTick_(now); });
 }
 
 function safely_(what, fn) {
@@ -951,7 +960,7 @@ function webPush_(n) {
     var cutoff = Date.now() - 2 * 3600000;
     var queue = pushQueue_().filter(function (q) { return q.ts > cutoff; });
     var ts = Math.max(Date.now(), queue.length ? queue[queue.length - 1].ts + 1 : 0);
-    queue.push({ id: 't' + ts, ts: ts, title: n.title, body: n.message || '' });
+    queue.push({ id: 't' + ts, ts: ts, title: n.title, body: n.message || '', view: n.view || '' });
     props.setProperty('PUSH_QUEUE', JSON.stringify(queue.slice(-20)));
   } finally { lock.releaseLock(); }
 

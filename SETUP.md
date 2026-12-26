@@ -119,6 +119,42 @@ Want them on your Mac too? Do step 4 in Tempo on the Mac as well.
 
 To turn all reminders off, run `stopReminders`.
 
+## Part 7: Your accountability partner (15 min)
+
+The **Partner** tab is a separate chat that remembers what you tell it, tracks your lifts and habits, checks up on you, and messages you when you've been on Instagram too long. It uses the same Claude key as Tempo. Do Part 6 first, because it needs notifications.
+
+**Add it to the brain**
+
+1. On your Mac, open **script.google.com → Tempo**. Replace everything in `Code.gs` with the newest [`backend/Code.gs`](backend/Code.gs).
+2. Next to **Files**, click **+ → Script** and name it `Partner`. Replace what's in it with [`backend/Partner.gs`](backend/Partner.gs). Press **⌘S**.
+3. **Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy**.
+4. Open Tempo on your iPhone, tap **Partner**, and tell it your goals, daily habits and when you want to be up. It saves them. You can rename it too ("your name is Max").
+
+**Tell it when you're on Instagram**
+
+In **Shortcuts → Automation → +**, choose **App**, pick **Instagram**, tick **Is Opened**, and choose **Run Immediately**. Tap **Next → New Blank Automation**, add **Get Contents of URL**, and set it up like Part 4 (your web app URL, Method **POST**, Request Body **JSON**) with these **Text** fields:
+
+| Field | Value |
+|---|---|
+| `key` | your app key |
+| `action` | `signal` |
+| `event` | `app_open` |
+| `app` | `Instagram` |
+
+Make a second automation the same way with only **Is Closed** ticked and `event` set to `app_close`.
+
+It messages you at 5 and 10 minutes. Google starts these timers and can run a little late. Closing Instagram for less than 2 minutes doesn't reset the clock.
+
+**Tell it when you're up**
+
+Make one more automation: **Alarm → Is Stopped → Any**, **Run Immediately**, with the same action and `event` set to `awake` (leave out `app`). This works with alarms in the iPhone **Clock** app. If you don't use one, opening Tempo counts as being up.
+
+**Good to know**
+
+- Everything it knows is in your private Google Sheet, in the tabs `partner_chat`, `partner_memory` and `partner_log`.
+- Check-ins are at 4 pm and 8:30 pm, with none after 10:30 pm. Ask it to change any of this, or the Instagram limits.
+- To use a different Claude model just for the partner, add a Script Property `PARTNER_MODEL`.
+
 ## On your Mac
 
 - Open the same address in Safari, then choose **File → Add to Dock**. Tempo opens as its own app.

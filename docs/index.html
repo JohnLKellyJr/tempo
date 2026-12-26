@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=24">
+  <link rel="stylesheet" href="styles.css?v=25">
 </head>
 <body>
   <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -49,6 +49,7 @@
     <nav class="segmented" role="tablist">
       <button role="tab" class="seg active" data-view="today" aria-selected="true">Today</button>
       <button role="tab" class="seg" data-view="tasks" aria-selected="false">Tasks</button>
+      <button role="tab" class="seg" data-view="partner" aria-selected="false" id="partnerTab">Partner</button>
       <span class="seg-thumb" aria-hidden="true"></span>
     </nav>
 
@@ -112,6 +113,15 @@
         <button type="submit" class="pill-btn" aria-label="Add task">Add</button>
       </form>
       <div id="taskGroups"></div>
+    </section>
+
+    <section class="view" id="view-partner" hidden>
+      <div class="p-habits" id="pHabits"></div>
+      <details class="p-lifts card" id="pLifts" hidden>
+        <summary>Best lifts</summary>
+        <ul id="pLiftList"></ul>
+      </details>
+      <div class="chat p-chat" id="pChat" aria-live="polite"></div>
     </section>
 
     <div class="dock-spacer"></div>
@@ -238,12 +248,12 @@
         <button type="button" class="ghost-btn" id="sDisconnect">Use sample data</button>
         <button type="submit" class="primary-btn">Save &amp; connect</button>
       </div>
-      <p class="fine">Tempo talks only to your own Google Apps Script. Your web app URL and app key stay on this device. <span class="ver">Version 24</span></p>
+      <p class="fine">Tempo talks only to your own Google Apps Script. Your web app URL and app key stay on this device. <span class="ver">Version 25</span></p>
     </form>
   </section>
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="app.js?v=24"></script>
+  <script src="app.js?v=25"></script>
 </body>
 </html>

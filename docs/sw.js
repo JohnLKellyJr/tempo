@@ -1,5 +1,5 @@
 // Tempo service worker: makes the app open instantly and work offline (showing the last data it saw).
-const CACHE = 'tempo-v24';
+const CACHE = 'tempo-v25';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -52,15 +52,16 @@ async function showReminders() {
   } catch (err) { /* fall through to a plain notification */ }
   // iPhone requires every push to show something.
   if (!items.length) return self.registration.showNotification('Tempo', Object.assign({ body: 'You have a reminder. Tap to open Tempo.', tag: 'tempo' }, opts));
-  return Promise.all(items.map((i) => self.registration.showNotification(i.title, Object.assign({ body: i.body || '', tag: i.id }, opts))));
+  return Promise.all(items.map((i) => self.registration.showNotification(i.title, Object.assign({ body: i.body || '', tag: i.id, data: { view: i.view || '' } }, opts))));
 }
 
 // Tapping a notification opens (or brings forward) the Tempo app itself.
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
+  const view = (e.notification.data && e.notification.data.view) || '';
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (wins.length) return wins[0].focus();
-    return self.clients.openWindow('./');
+    if (wins.length) { if (view) wins[0].postMessage({ view }); return wins[0].focus(); }
+    return self.clients.openWindow(view ? './?view=' + encodeURIComponent(view) : './');
   })());
 });
