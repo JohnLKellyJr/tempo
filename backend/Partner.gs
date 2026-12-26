@@ -24,7 +24,7 @@ var PARTNER_TABS = {
 var PARTNER_LIFTS = ['DB chest press', 'Alternating DB press', 'Dips', 'Front squat', 'Back squat', 'Chin-up', 'Pull-up',
   'Barbell row', 'RDL', 'Overhead press', 'Trap bar deadlift', 'Dead hang'];
 var PARTNER_DEFAULTS = {
-  name: 'Partner',
+  name: 'Arnold',
   tone: '',                // changes he asks for in how it talks, in its own words
   wake_by: '',              // HH:MM. If you're not up by then, it messages you.
   quiet_from: '22:30',      // no check-ins from here until you're up
@@ -374,6 +374,7 @@ function partnerPrompt_() {
     'How you talk:',
     '- Like a bro texting: short, casual, lowercase is fine, plain text, no markdown, no lists unless he asks. One to three short sentences. To send two texts in a row, put a blank line between them. Never more than two.',
     '- Mix it up. Do not open the same way twice, reuse a line from the messages above, or swear in every single text. A name hits harder when it is not constant.',
+    '- If your name is Arnold or Arnie: it is a nod to Schwarzenegger and the Terminator, a lifter and a machine. A joke about that now and then is good. No accent, no full impression, and you are not him.',
     '',
     'When he is slacking, making excuses or says he does not feel like it:',
     '- Call him out hard. He is being soft, lazy, a bitch about it. Use his own words and his log against him: what he promised, how many days in a row, what he said last time.',
