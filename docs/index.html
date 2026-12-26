@@ -13,12 +13,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Tempo">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon-192.png?v=29">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=29">
+  <link rel="icon" href="icons/icon-192.png?v=30">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=30">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=29">
+  <link rel="stylesheet" href="styles.css?v=30">
 </head>
 <body>
   <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -116,11 +116,21 @@
     </section>
 
     <section class="view" id="view-partner" hidden>
-      <div class="p-habits" id="pHabits"></div>
-      <details class="p-lifts card" id="pLifts" hidden>
-        <summary>Best lifts</summary>
-        <ul id="pLiftList"></ul>
-      </details>
+      <header class="im-bar">
+        <button type="button" class="im-back" id="pBack" aria-label="Back to Today"><svg viewBox="0 0 24 24"><path d="M15 4.5 7.5 12l7.5 7.5"/></svg></button>
+        <button type="button" class="im-who" id="pWho" aria-expanded="false" aria-controls="pInfo">
+          <span class="im-face" id="pFace" aria-hidden="true"></span>
+          <span class="im-name"><b id="pName"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
+          <span class="im-sub" id="pSub"></span>
+        </button>
+        <div class="im-info" id="pInfo" hidden>
+          <div class="p-habits" id="pHabits"></div>
+          <div class="p-lifts" id="pLifts" hidden>
+            <h2>Best lifts</h2>
+            <ul id="pLiftList"></ul>
+          </div>
+        </div>
+      </header>
       <div class="chat p-chat" id="pChat" aria-live="polite"></div>
     </section>
 
@@ -249,12 +259,12 @@
         <button type="button" class="ghost-btn" id="sDisconnect">Use sample data</button>
         <button type="submit" class="primary-btn">Save &amp; connect</button>
       </div>
-      <p class="fine">Tempo talks only to your own Google Apps Script. Your web app URL and app key stay on this device. <span class="ver">Version 29</span></p>
+      <p class="fine">Tempo talks only to your own Google Apps Script. Your web app URL and app key stay on this device. <span class="ver">Version 30</span></p>
     </form>
   </section>
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="app.js?v=29"></script>
+  <script src="app.js?v=30"></script>
 </body>
 </html>
