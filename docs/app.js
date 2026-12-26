@@ -972,7 +972,7 @@
   function samplePartner() {
     const at = (h, m) => dayKey(new Date()) + `T${pad(h)}:${pad(m)}`;
     return {
-      name: 'Partner',
+      name: 'Arnold',
       habits: [
         { name: 'Workout', detail: '', per: 'week', times: 4, count: 2, today: false, done: false },
         { name: 'Stretch', detail: '10 min', per: 'day', times: 1, count: 1, today: true, done: true }
@@ -1011,7 +1011,9 @@
     syncPlaceholder();
     const habits = (p && p.habits) || [], lifts = (p && p.lifts) || [];
     $('#pName').textContent = partnerName();
-    $('#pFace').textContent = partnerName().trim().charAt(0).toUpperCase();
+    const pic = /^arn(old|ie)\b/i.test(partnerName().trim());
+    $('#pFace').classList.toggle('pic', pic);
+    $('#pFace').textContent = pic ? '' : partnerName().trim().charAt(0).toUpperCase();
     const daily = habits.filter((h) => h.per === 'day');
     $('#pSub').textContent = daily.length ? `${daily.filter((h) => h.done).length} of ${daily.length} done today` : '';
     $('#pHabits').innerHTML = habits.map((h) => {
