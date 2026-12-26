@@ -526,14 +526,15 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 :root.im { --bg: var(--im-bg); }
 .im body { background: var(--im-bg); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif; }
 .im .aurora, .im .top, .im .summary, .im .demo-banner, .im .segmented { display: none; }
-.im .app { padding-top: calc(var(--safe-t) + 96px); }
+.im .app { padding-top: calc(var(--safe-t) + 104px); }
 .im .dock-spacer { height: calc(84px + var(--safe-b)); }
 
 .im-bar { position: fixed; z-index: 15; top: 0; left: 0; right: 0; padding-top: var(--safe-t); background: var(--im-bar); border-bottom: .5px solid var(--im-hair); color: var(--im-ink); backdrop-filter: blur(24px) saturate(1.8); -webkit-backdrop-filter: blur(24px) saturate(1.8); }
-.im-back { position: absolute; left: 4px; top: calc(var(--safe-t) + 14px); width: 44px; height: 44px; display: grid; place-items: center; color: var(--im-blue); }
+.im-back { position: absolute; left: 4px; top: calc(var(--safe-t) + 18px); width: 44px; height: 44px; display: grid; place-items: center; color: var(--im-blue); }
 .im-back svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .im-who { display: flex; flex-direction: column; align-items: center; margin: 0 auto; padding: 8px 20px; color: inherit; }
-.im-face { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(#a6abb8, #858994); color: #fff; font-size: 21px; font-weight: 600; }
+.im-face { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(#a6abb8, #858994); color: #fff; font-size: 21px; font-weight: 600; }
+.im-face.pic { background: url(icons/arnold.svg?v=31) center / cover; }
 .im-name { display: inline-flex; align-items: center; gap: 2px; margin-top: 4px; font-size: 12.5px; }
 .im-name b { font-weight: 500; }
 .im-name svg { width: 10px; height: 10px; fill: none; stroke: var(--im-dim); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }

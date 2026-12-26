@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="22 10 156 156">
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1"><stop offset=".5" stop-color="#f59a4a"/><stop offset=".5" stop-color="#141a26"/></linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c47f56"/><stop offset=".55" stop-color="#e3a276"/><stop offset="1" stop-color="#e8ab80"/></linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2=".25"><stop offset="0" stop-color="#e2e8f0"/><stop offset=".45" stop-color="#9aa6b6"/><stop offset="1" stop-color="#566173"/></linearGradient>
+    <radialGradient id="eye"><stop offset="0" stop-color="#fff0e8"/><stop offset=".3" stop-color="#ff4a34"/><stop offset="1" stop-color="#c40a0a"/></radialGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#ff3b28" stop-opacity=".75"/><stop offset="1" stop-color="#ff3b28" stop-opacity="0"/></radialGradient>
+    <clipPath id="L"><rect width="100" height="200"/></clipPath>
+    <clipPath id="R"><rect x="100" width="100" height="200"/></clipPath>
+    <path id="bust" d="M66 128 C64 146 48 150 30 157 C12 164 2 178 0 200 H200 C198 178 188 164 170 157 C152 150 136 146 134 128Z"/>
+    <path id="head" d="M56 62 C56 40 74 32 100 32 C126 32 144 40 144 62 L145 98 C145 112 141 124 134 134 L121 148 C115 153 108 154 100 154 C92 154 85 153 79 148 L66 134 C59 124 55 112 55 98Z"/>
+  </defs>
+  <rect width="200" height="200" fill="url(#bg)"/>
+
+  <g clip-path="url(#L)">
+    <use href="#bust" fill="#b9754d"/>
+    <path d="M0 200 C2 178 12 166 32 158 C44 172 70 182 100 184 V200Z" fill="#20242e"/>
+    <path d="M66 136 C74 150 86 158 100 158 V172 C84 170 70 160 62 148Z" fill="#8f5636" opacity=".6"/>
+    <path d="M57 84 C48 80 45 88 47 97 C49 107 53 111 58 109Z" fill="#c47f56"/>
+    <use href="#head" fill="url(#skin)"/>
+    <path d="M55 100 C55 112 59 124 66 134 L79 148 C85 153 92 154 100 154 V136 C86 136 70 126 62 104Z" fill="#a8683f" opacity=".45"/>
+    <path d="M53 76 C50 50 54 26 66 22 C78 17 90 16 100 16 V44 C86 43 72 46 66 54 C63 60 62 70 60 78Z" fill="#4a2c1b"/>
+    <path d="M64 74 L95 80 V87 L66 82Z" fill="#3d2315"/>
+    <path d="M70 91 C76 86 87 87 92 93 C86 97 75 97 70 91Z" fill="#fff"/>
+    <circle cx="83" cy="91.5" r="4" fill="#33506b"/>
+    <path d="M94 88 C93 100 90 108 89 113 C91 118 96 119 100 119" fill="none" stroke="#a8683f" stroke-width="3" stroke-linecap="round"/>
+    <path d="M78 131 C86 128 93 129 100 130" fill="none" stroke="#7a3f2a" stroke-width="4" stroke-linecap="round"/>
+    <path d="M68 108 C70 116 74 122 79 126" fill="none" stroke="#a8683f" stroke-width="2.5" stroke-linecap="round" opacity=".8"/>
+  </g>
+
+  <g clip-path="url(#R)">
+    <use href="#bust" fill="#3a4454"/>
+    <path d="M200 200 C198 178 188 166 168 158 C156 172 130 182 100 184 V200Z" fill="#5d697b"/>
+    <path d="M106 152 V184 M116 150 V182 M126 144 V178" stroke="#8b97a8" stroke-width="5"/>
+    <path d="M143 84 H151 V110 H143Z" fill="#6c788a"/><circle cx="148" cy="97" r="6" fill="#aeb9c7"/><circle cx="148" cy="97" r="2.4" fill="#394353"/>
+    <path d="M100 22 C130 22 146 38 146 62 L145 98 C145 112 141 124 134 134 L121 148 C115 153 108 154 100 154Z" fill="url(#steel)"/>
+    <path d="M100 48 C118 48 134 52 145 60 M128 26 L124 50" fill="none" stroke="#4b5666" stroke-width="2.2"/>
+    <path d="M105 82 L137 74 C139 86 136 101 128 105 C118 108 107 104 105 96Z" fill="#161b25"/>
+    <circle cx="120" cy="91" r="24" fill="url(#glow)"/>
+    <circle cx="120" cy="91" r="7.5" fill="url(#eye)"/>
+    <path d="M103 119 L103 104 L111 117Z" fill="#161b25"/>
+    <path d="M100 124 H128 L124 141 H100Z" fill="#161b25"/>
+    <path d="M101 126 h5 v13 h-5z M107.500 126 h5 v13 h-5z M114 126 h5 v12.500 h-5z M120.500 126 h4.500 l-1.500 11.500 h-3z" fill="#e9eef4"/>
+    <path d="M141 108 L128 118" stroke="#4b5666" stroke-width="2.200"/>
+    <circle cx="137" cy="66" r="2.200" fill="#4b5666"/><circle cx="108" cy="38" r="2.200" fill="#4b5666"/>
+  </g>
+  <path d="M100 16 V200" stroke="#0d1119" stroke-width="1.600" opacity=".55"/>
+</svg>
