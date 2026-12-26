@@ -1,5 +1,5 @@
 // Tempo service worker: makes the app open instantly and work offline (showing the last data it saw).
-const CACHE = 'tempo-v34';
+const CACHE = 'tempo-v35';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/arnold.svg'];
 
 self.addEventListener('install', (e) => {
@@ -41,11 +41,22 @@ function shortBody(text) {
   return cut.replace(/\s+\S*$/, '').replace(/[\s,;:·-]+$/, '') + '…';
 }
 
+// The partner's notifications read like texts: the whole message, and one
+// notification for each bubble. iPhone always shows Tempo's icon; other
+// devices show the partner's photo.
+function partnerTexts(item, face) {
+  const opts = face ? { icon: face } : {};
+  return String(item.body || '').split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean)
+    .map((t, n) => [item.title, Object.assign({}, opts, { body: t, tag: item.id + (n ? '-' + n : ''), data: { view: item.view } })]);
+}
+
 async function showReminders() {
   const opts = { icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' };
-  let items = [];
+  let items = [], face = '';
   try {
     const store = await caches.open('tempo-conn');
+    const faceRes = await store.match('face');
+    face = faceRes ? await faceRes.text() : '';
     const connRes = await store.match('conn');
     const conn = connRes ? await connRes.json() : null;
     const sinceRes = await store.match('since');
@@ -64,7 +75,12 @@ async function showReminders() {
   } catch (err) { /* fall through to a plain notification */ }
   // iPhone requires every push to show something.
   if (!items.length) return self.registration.showNotification('Tempo', Object.assign({ body: 'You have a reminder', tag: 'tempo' }, opts));
-  return Promise.all(items.map((i) => self.registration.showNotification(i.title, Object.assign({ body: shortBody(i.body), tag: i.id, data: { view: i.view || '' } }, opts))));
+  const show = items.flatMap((i) => {
+    const texts = i.view === 'partner' ? partnerTexts(i, face) : [];
+    return texts.length ? texts : [[i.title, { body: shortBody(i.body), tag: i.id, data: { view: i.view || '' } }]];
+  });
+  // One after another, so two texts arrive in order.
+  for (const [title, o] of show) await self.registration.showNotification(title, Object.assign({}, opts, o));
 }
 
 // Tapping a notification opens (or brings forward) the Tempo app itself.

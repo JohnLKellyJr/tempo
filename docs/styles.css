@@ -546,7 +546,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .im-back svg { width: 24px; height: 24px; margin-left: -2px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .im-who { display: flex; flex-direction: column; align-items: center; width: max-content; margin: 0 auto; padding: 6px 12px 0; color: inherit; }
 .im-face { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(#a6abb8, #858994); color: #fff; font-size: 24px; font-weight: 600; }
-.im-face.pic { background: url(icons/arnold.svg?v=34) center / cover; }
+.im-face.pic { background: url(icons/arnold.svg?v=35) center / cover; }
 .im-name { position: relative; display: inline-flex; align-items: center; gap: 3px; margin-top: -9px; padding: 4px 9px 4px 11px; border-radius: 999px; font-size: 13px; line-height: 1.25; }
 .im-name b { font-weight: 600; }
 .im-name svg { width: 9px; height: 9px; fill: none; stroke: var(--im-dim); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }

@@ -989,13 +989,31 @@
 
   function setPartner(res) {
     if (!res || !res.partner) return;
+    const newFace = !state.partner || state.partner.photo !== res.partner.photo;
     state.partner = res.partner; store.set('partner', state.partner);
+    if (newFace) shareFaceWithWorker();
+  }
+  // The service worker shows his photo on notifications, where the device allows one.
+  async function shareFaceWithWorker() {
+    if (!('caches' in window)) return;
+    try {
+      const c = await caches.open('tempo-conn'), photo = (state.partner && state.partner.photo) || '';
+      if (photo) await c.put('face', new Response(photo)); else await c.delete('face');
+    } catch (e) { /* only the picture is missing */ }
+  }
+  // Reading the chat clears his notifications, like Messages does.
+  async function clearPartnerNotifications() {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      (await reg.getNotifications()).forEach((n) => { if (n.data && n.data.view === 'partner') n.close(); });
+    } catch (e) { /* not supported here */ }
   }
   function partnerProblem(e) {
     return /Unknown action/.test(e.message) ? 'Your partner isn’t set up yet. Follow Part 7 of the setup guide to add it to Apps Script.' : e.message;
   }
   async function refreshPartner() {
     if (!isConnected() || partnerWaiting) return;
+    if (state.view === 'partner' && !document.hidden) clearPartnerNotifications();
     try { const res = await api('partner', { opened: true }); if (partnerWaiting) return; setPartner(res); partnerErr = ''; }
     catch (e) {
       // A dropped background check isn't worth a warning: the next one catches up.
@@ -1479,7 +1497,7 @@
     $('#sRemOn').addEventListener('click', turnOnNotifications);
     $('#sRemTest').addEventListener('click', testReminder);
     $('#sDisconnect').addEventListener('click', () => {
-      state.conn = null; state.data = null; state.partner = null; store.del('conn'); store.del('snapshot'); store.del('partner'); shareConnWithWorker();
+      state.conn = null; state.data = null; state.partner = null; store.del('conn'); store.del('snapshot'); store.del('partner'); shareConnWithWorker(); shareFaceWithWorker();
       closeSheets(); render(); toast('Disconnected');
     });
 
@@ -1593,6 +1611,6 @@
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
-    shareConnWithWorker();
+    shareConnWithWorker(); shareFaceWithWorker();
   }
 })();
