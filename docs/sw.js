@@ -1,5 +1,5 @@
 // Tempo service worker: makes the app open instantly and work offline (showing the last data it saw).
-const CACHE = 'tempo-v31';
+const CACHE = 'tempo-v32';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/arnold.svg'];
 
 self.addEventListener('install', (e) => {

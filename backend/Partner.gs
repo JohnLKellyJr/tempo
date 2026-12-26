@@ -49,6 +49,8 @@ function partnerAction_(action, body) {
       return partnerAsk_(String(body.text || ''), body.file || null);
     case 'partnerHabit':
       return partnerTickHabit_(String(body.name || ''), !!body.done);
+    case 'partnerPhoto':
+      return savePartnerPhoto_(String(body.photo || ''));
     case 'signal':
       return partnerSignal_(String(body.event || ''), String(body.app || ''));
   }
@@ -67,6 +69,18 @@ function partnerSignal_(event, app) {
   return { ok: false, error: 'Unknown event "' + event + '". Use awake, asleep, app_open or app_close.' };
 }
 
+/** The partner's picture, as a small JPEG data URL. Kept here, never in the public repo. Empty removes it. */
+function savePartnerPhoto_(photo) {
+  var props = PropertiesService.getScriptProperties();
+  if (!photo) props.deleteProperty('PARTNER_PHOTO');
+  else {
+    // One Script Property holds at most 9 KB.
+    if (photo.length > 8800 || !/^data:image\/jpeg;base64,[A-Za-z0-9+\/]+=*$/.test(photo)) throw new Error('That photo didn\'t work. Try another one.');
+    props.setProperty('PARTNER_PHOTO', photo);
+  }
+  return partnerSnapshot_();
+}
+
 /** Everything the Partner screen shows. */
 function partnerSnapshot_() {
   var now = new Date();
@@ -76,6 +90,7 @@ function partnerSnapshot_() {
     ok: true,
     partner: {
       name: s.name,
+      photo: PropertiesService.getScriptProperties().getProperty('PARTNER_PHOTO') || '',
       messages: partnerRows_('partner_chat').slice(-60).map(function (m) { return { role: m.role, text: m.text, ts: m.ts }; }),
       habits: partnerHabits_(s, log, now),
       lifts: partnerBests_(log),

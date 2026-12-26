@@ -1011,8 +1011,11 @@
     syncPlaceholder();
     const habits = (p && p.habits) || [], lifts = (p && p.lifts) || [];
     $('#pName').textContent = partnerName();
-    const pic = /^arn(old|ie)\b/i.test(partnerName().trim());
+    const photo = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test((p && p.photo) || '') ? p.photo : '';
+    const pic = !!photo || /^arn(old|ie)\b/i.test(partnerName().trim());
     $('#pFace').classList.toggle('pic', pic);
+    $('#pFace').style.backgroundImage = photo ? `url(${photo})` : '';
+    $('#pPhotoClear').hidden = !photo;
     $('#pFace').textContent = pic ? '' : partnerName().trim().charAt(0).toUpperCase();
     const daily = habits.filter((h) => h.per === 'day');
     $('#pSub').textContent = daily.length ? `${daily.filter((h) => h.done).length} of ${daily.length} done today` : '';
@@ -1082,6 +1085,33 @@
     }
     renderPartner(true);
     return ok;
+  }
+
+  // The photo is shrunk here to fit the 9 KB the brain can keep, and saved there
+  // so every device shows it.
+  async function shrinkPhoto(file) {
+    const url = URL.createObjectURL(file), img = new Image();
+    try { img.src = url; await img.decode(); }
+    catch (e) { throw new Error('Couldn’t open that photo. Try another one.'); }
+    finally { URL.revokeObjectURL(url); }
+    const from = Math.min(img.naturalWidth, img.naturalHeight);
+    const left = (img.naturalWidth - from) / 2, top = (img.naturalHeight - from) / 4; // faces sit above the middle
+    for (const size of [168, 140, 112]) {
+      const c = document.createElement('canvas'); c.width = c.height = size;
+      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+      x.fillStyle = '#fff'; x.fillRect(0, 0, size, size);
+      x.drawImage(img, left, top, from, from, 0, 0, size, size);
+      for (const q of [0.85, 0.7, 0.55]) { const out = c.toDataURL('image/jpeg', q); if (out.length <= 8800) return out; }
+    }
+    throw new Error('Couldn’t shrink that photo enough. Try another one.');
+  }
+  async function setPartnerPhoto(file) {
+    if (!isConnected()) { toast('Connect Tempo in Settings first.'); return; }
+    const b = $('#pPhotoBtn'); b.disabled = $('#pPhotoClear').disabled = true;
+    try { setPartner(await api('partnerPhoto', { photo: file ? await shrinkPhoto(file) : '' })); toast(file ? 'Photo saved' : 'Photo removed'); }
+    catch (e) { toast(partnerProblem(e)); }
+    b.disabled = $('#pPhotoClear').disabled = false;
+    renderPartner();
   }
 
   async function tickHabit(name) {
@@ -1429,6 +1459,9 @@
     $('#settingsForm').addEventListener('submit', saveSettings);
     $('#sGeo').addEventListener('click', askForGeo);
     $('#pBack').addEventListener('click', () => setView('today'));
+    $('#pPhotoBtn').addEventListener('click', () => $('#pPhoto').click());
+    $('#pPhoto').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) setPartnerPhoto(f); });
+    $('#pPhotoClear').addEventListener('click', () => setPartnerPhoto(null));
     $('#pWho').addEventListener('click', () => {
       const open = $('#pInfo').hidden;
       $('#pInfo').hidden = !open; $('#pWho').setAttribute('aria-expanded', open);
