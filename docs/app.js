@@ -741,13 +741,16 @@
 
   // ───────────── Views ─────────────
   function setView(v) {
+    const was = state.view;
     state.view = v; store.set('view', v);
     $$('.seg').forEach((b) => { const on = b.dataset.view === v; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
     $('.segmented').dataset.active = v;
     $('#view-today').hidden = v !== 'today';
     $('#view-tasks').hidden = v !== 'tasks';
     $('#view-partner').hidden = v !== 'partner';
-    syncPlaceholder();
+    document.documentElement.classList.toggle('im', v === 'partner');
+    syncPlaceholder(); autoSize();
+    if (was === 'partner' && v !== was) window.scrollTo(0, 0);
     if (v === 'partner') { hideReply(); renderPartner(true); refreshPartner(); }
   }
 
@@ -976,9 +979,9 @@
       ],
       lifts: [{ name: 'Front squat', text: '135 lb × 5', when: dayKey(new Date()) }],
       messages: [
-        { role: 'assistant', text: 'You’re up. Stretch first, then the gym. Phone stays in your bag.', ts: at(7, 2) },
+        { role: 'assistant', text: 'up, let’s go. stretch first, then the gym\n\nand leave your phone in the bag this time', ts: at(7, 2) },
         { role: 'user', text: 'stretching done', ts: at(7, 30) },
-        { role: 'assistant', text: 'Good. That’s one. Workout still isn’t done, so when are you going?', ts: at(7, 30) }
+        { role: 'assistant', text: 'that’s what I’m talking about. one down\n\nso what time are we lifting?', ts: at(7, 30) }
       ]
     };
   }
@@ -1007,6 +1010,10 @@
     if (state.view !== 'partner') return;
     syncPlaceholder();
     const habits = (p && p.habits) || [], lifts = (p && p.lifts) || [];
+    $('#pName').textContent = partnerName();
+    $('#pFace').textContent = partnerName().trim().charAt(0).toUpperCase();
+    const daily = habits.filter((h) => h.per === 'day');
+    $('#pSub').textContent = daily.length ? `${daily.filter((h) => h.done).length} of ${daily.length} done today` : '';
     $('#pHabits').innerHTML = habits.map((h) => {
       const sub = h.times > 1 ? `${h.count}/${h.times}${h.per === 'week' ? ' this week' : ''}` : h.detail;
       const on = h.per === 'week' ? h.today || h.done : h.done;
@@ -1015,13 +1022,23 @@
     $('#pLifts').hidden = !lifts.length;
     $('#pLiftList').innerHTML = lifts.map((l) => `<li><span>${esc(l.name)}</span><b>${esc(l.text)}</b></li>`).join('');
 
-    let last = null;
-    let html = ((p && p.messages) || []).map((m) => {
-      const t = parse(m.ts), gap = !last || t - last > 3600000 || dayKey(t) !== dayKey(last);
-      last = t;
-      return (gap ? `<p class="when">${esc(relDay(dayKey(t)))} ${esc(timeFull(t))}</p>` : '') + `<div class="msg ${m.role === 'user' ? 'user' : 'assistant'}">${esc(m.text)}</div>`;
+    // Like Messages: one bubble per text (a blank line starts a new one), and
+    // only the last bubble in a run gets a tail.
+    const texts = [];
+    ((p && p.messages) || []).forEach((m) => {
+      const t = parse(m.ts), me = m.role === 'user';
+      (me ? [m.text] : m.text.split(/\n\s*\n/)).filter((x) => x.trim()).forEach((x) => texts.push({ me, t, text: x.trim() }));
+    });
+    if (partnerWaiting) texts.push({ me: true, t: new Date(), text: partnerWaiting, waiting: true });
+    const newTime = (i) => !i || texts[i].t - texts[i - 1].t > 3600000 || dayKey(texts[i].t) !== dayKey(texts[i - 1].t);
+    const lastMine = texts.map((x) => x.me).lastIndexOf(true);
+    let html = texts.map((x, i) => {
+      const next = texts[i + 1], tail = !next || next.me !== x.me || newTime(i + 1);
+      return (newTime(i) ? `<p class="when"><b>${esc(relDay(dayKey(x.t)))}</b> ${esc(timeFull(x.t))}</p>` : '')
+        + `<div class="msg ${x.me ? 'user' : 'assistant'}${tail ? ' tail' : ''}">${esc(x.text)}</div>`
+        + (i === lastMine && i === texts.length - 1 && !x.waiting ? '<p class="sent">Delivered</p>' : '');
     }).join('');
-    if (partnerWaiting) html += `<div class="msg user">${esc(partnerWaiting)}</div><div class="msg assistant typing">typing…</div>`;
+    if (partnerWaiting) html += '<div class="msg assistant tail typing" role="status" aria-label="Typing"><i></i><i></i><i></i></div>';
     if (partnerErr) html += `<div class="msg failed">${esc(partnerErr)}</div>`;
     const box = $('#pChat'), changed = box._html !== html;
     if (changed) { box._html = html; box.innerHTML = html || '<p class="empty-note">Tell it what you’re working towards. It remembers from here on.</p>'; }
@@ -1409,6 +1426,11 @@
     $('#demoConnect').addEventListener('click', openSettings);
     $('#settingsForm').addEventListener('submit', saveSettings);
     $('#sGeo').addEventListener('click', askForGeo);
+    $('#pBack').addEventListener('click', () => setView('today'));
+    $('#pWho').addEventListener('click', () => {
+      const open = $('#pInfo').hidden;
+      $('#pInfo').hidden = !open; $('#pWho').setAttribute('aria-expanded', open);
+    });
     $('#sLook').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-v]'); if (!b) return;
       store.set('appearance', b.dataset.v); applyAppearance(); renderAppearance();

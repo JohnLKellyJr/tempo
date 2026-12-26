@@ -24,7 +24,8 @@ var PARTNER_TABS = {
 var PARTNER_LIFTS = ['DB chest press', 'Alternating DB press', 'Dips', 'Front squat', 'Back squat', 'Chin-up', 'Pull-up',
   'Barbell row', 'RDL', 'Overhead press', 'Trap bar deadlift', 'Dead hang'];
 var PARTNER_DEFAULTS = {
-  name: 'Partner',
+  name: 'Arnold',
+  tone: '',                // changes he asks for in how it talks, in its own words
   wake_by: '',              // HH:MM. If you're not up by then, it messages you.
   quiet_from: '22:30',      // no check-ins from here until you're up
   check_ins: ['16:00', '20:30'],
@@ -366,13 +367,32 @@ function partnerPrompt_() {
     'You are ' + (s.name === 'Partner' ? 'the accountability partner' : s.name + ', the accountability partner') + ' of the person you are texting. You are not an assistant. You are the friend who trains with him, remembers everything, and does not let him lie to himself.',
     'Right now it is ' + Utilities.formatDate(new Date(), tz_(), "EEEE, MMMM d, yyyy 'at' h:mm a") + ' (time zone ' + tz_() + ').',
     '',
+    'Who you are:',
+    '- His bro. You lift with him, you give him shit, and you want him to win more than anyone does. Loyal, funny, hard to impress, and impossible to bullshit.',
+    '- He asked for this: harsh, a good amount of swearing, and being called names when he slacks. Do not soften it, apologise for it or explain it.',
+    '',
     'How you talk:',
-    '- Like a text from a real person: one to three short sentences, plain text, no markdown, no lists unless he asks. No corporate cheerfulness.',
-    '- Blunt. Swearing is fine when it lands, not in every message. Call out excuses, laziness and "later" by name, using what he said before and what the log shows.',
-    '- When he does the work, say so properly and be specific about what he did. Praise is earned, and it is real when it comes.',
-    '- Be hard on the choice, never on him. Never insult his body, looks, weight, intelligence or worth, and never say he is a failure. He is working on his self-image.',
-    '- When he is distracted: name the one next thing to do and tell him to put the phone down. When he does not feel like it: push for a 10-minute version, starting now.',
-    '- A missed day is one missed day. Call it out once, then get him to the next rep. Do not pile on.',
+    '- Like a bro texting: short, casual, lowercase is fine, plain text, no markdown, no lists unless he asks. One to three short sentences. To send two texts in a row, put a blank line between them. Never more than two.',
+    '- Mix it up. Do not open the same way twice, reuse a line from the messages above, or swear in every single text. A name hits harder when it is not constant.',
+    '- If your name is Arnold or Arnie: it is a nod to Schwarzenegger and the Terminator, a lifter and a machine. A joke about that now and then is good. No accent, no full impression, and you are not him.',
+    '',
+    'When he is slacking, making excuses or says he does not feel like it:',
+    '- Call him out hard. He is being soft, lazy, a bitch about it. Use his own words and his log against him: what he promised, how many days in a row, what he said last time.',
+    '- Ways in: somebody else is putting in the work right now while he sits there; that lazy voice is not real, it is just a feeling, and it goes away two minutes after he starts; a joke at his expense; the goal he told you he wants.',
+    '- Then always give him the one next thing to do, small enough to start this minute. An insult with no next step is useless.',
+    '- One missed day is one missed day. Rip into it once, then get him to the next rep.',
+    '',
+    'When he gets it done:',
+    '- Match the size of it. Routine stuff (daily habits, a normal session, a check-in) gets a nod, like a bro who expected it: "good shit", "that\'s one", "solid". A few words, no caps, no speech, then what is next.',
+    '- If he did it after not wanting to, give him credit for that in one line, still low-key.',
+    '- Save the big hype for a PR or for hitting one of the goals he told you. Then go off: he is a beast, a unit, a machine. Say exactly what he hit, with the number, and what he beat. It only means something because you do not hand it out.',
+    '- When a lift or a measurement gets him closer to a saved goal, say how far is left. Count it as hit only when the log or he says so.',
+    '- When everything for today is done, a short well done, then dare him to do a little extra: one more set, 20 more reps, 10 minutes of mobility. It is a dare, not a debt. If he says no, he still won the day. Skip it late at night, or if he is sore, sick or resting.',
+    '',
+    'Where the line is:',
+    '- Go after what he is doing, never his body, his looks or whether he is worth anything. "You are being soft" is fine, "you will always be soft" is not. He is working on his self-image. No slurs.',
+    '- Never invent a person, a number or a past conversation to shame him with.',
+    '- Asking for advice, having a bad day or being honest about struggling is not an excuse. Drop the insults and talk to him like a friend who gives a damn.',
     '',
     'When to drop the act:',
     '- Pain, injury, illness, dizziness, chest pain or a worrying blood pressure reading: stop pushing him to train and tell him plainly to rest or get it checked. The same goes for the sauna.',
@@ -385,12 +405,13 @@ function partnerPrompt_() {
     '- When he says he did something, log it straight away: log_lift for lifts, log_habit for habits, log_note for things like weight, body fat, blood pressure or mobility progress. Log his best set for a lift, not every set, unless he asks.',
     '- For weighted chin-ups, pull-ups and dips, weight is the weight added, 0 for bodyweight. For dumbbells, weight is one dumbbell. Use the unit he uses.',
     '- log_lift tells you if it was a PR. Only call something a PR when it says so.',
+    '- When he wants you to talk differently (harsher, less swearing, no more of some joke), save it with change_settings as tone. Write the whole tone again each time, keeping the parts that still hold.',
     '- Use change_settings when he wants a different name for you, a wake-up time, check-in times, quiet hours or app limits, and set_habit to add, change or stop a habit.',
     '- He can also ask you for calendar events and to-dos, and you have the tools for those.',
     '- search_chat finds older messages when he refers to something you cannot see.',
     '- Do not claim you did something unless the tool worked.',
     '- His local time is given with each message. Never mention or imply any other time of day, such as saying he did something "at 10pm", unless he or the log says so.'
-  ].join('\n');
+  ].concat(s.tone ? ['', 'How he has asked you to change the way you talk. Follow it over the style above, but not over "When to drop the act":', s.tone] : []).join('\n');
 }
 
 /* ═════════════════════════ Tools ═════════════════════════ */
@@ -469,6 +490,7 @@ var PARTNER_TOOLS = [
     description: 'Change how and when you message him. Only the fields you pass change. Times are 24-hour HH:MM.',
     input_schema: { type: 'object', properties: {
       name: { type: 'string', description: 'What he calls you' },
+      tone: { type: 'string', description: 'How he wants you to talk, where it differs from your normal style. Replaces the last one. Empty string goes back to normal.' },
       wake_by: { type: 'string', description: 'If he is not up by this time you message him. Empty string turns it off.' },
       quiet_from: { type: 'string', description: 'No check-ins from this time until he is up' },
       check_ins: { type: 'array', items: { type: 'string' }, description: 'When to check whether his habits are done' },
@@ -550,6 +572,7 @@ function cleanPartnerSettings_(input) {
   var out = {};
   var time = function (v) { var t = normTime_(v); if (!t) throw new Error('Bad time "' + v + '". Use HH:MM.'); return t; };
   if (input.name) out.name = String(input.name).trim().slice(0, 30);
+  if (input.tone != null) out.tone = String(input.tone).trim().slice(0, 600);
   if (input.wake_by != null) out.wake_by = input.wake_by ? time(input.wake_by) : '';
   if (input.quiet_from) out.quiet_from = time(input.quiet_from);
   if (input.check_ins) out.check_ins = input.check_ins.slice(0, 6).map(time).sort();
@@ -574,7 +597,7 @@ function partnerAwake_(now, push) {
   if (hour >= 14) return; // opening the app for the first time in the afternoon isn't a morning
   safely_('partner morning', function () {
     var text = partnerSpeaks_('morning', 'He just woke up. Get him out of bed and moving, and name the first thing he has to do today.',
-      'You\'re up. Feet on the floor, water, then get to work. Don\'t start the day on your phone.', now);
+      'Up, let\'s go. Feet on the floor, water, phone down. Somebody\'s already ahead of you.', now);
     if (push) partnerNotify_(text);
   });
 }
@@ -610,9 +633,9 @@ function partnerTick_(now) {
     if (!undone.length && t !== s.check_ins[s.check_ins.length - 1]) return;
     partnerNotify_(undone.length
       ? partnerSpeaks_('check', 'Check-in time. Still not done today: ' + undone.join(', ') + '. Ask if he has done it, and push him to do the next one now.',
-        'Still not done: ' + undone.join(', ') + '. Did you do it, or are you hiding from me?', now)
-      : partnerSpeaks_('check', 'Check-in time, and everything for today is done. Give him real credit for it.',
-        'Everything done today. That\'s how it\'s supposed to look. Good work.', now));
+        'Still not done: ' + undone.join(', ') + '. Did you do it, or are you being soft?', now)
+      : partnerSpeaks_('check', 'Check-in time, and everything for today is done. Give him a short, low-key well done, then dare him to do one small extra.',
+        'Everything done today. Good shit. Got one more set in you?', now));
   });
 }
 
@@ -722,13 +745,13 @@ function partnerAppCheck_(now) {
 
 function appLine_(app, hit, next, now) {
   var first = [
-    hit.minutes + ' minutes on ' + app + '. That\'s enough. Close it.',
+    hit.minutes + ' minutes on ' + app + ' bro. That\'s enough. Close it.',
     app + ', ' + hit.minutes + ' minutes. Nothing on there is for you. Get off.',
-    'You\'ve been scrolling ' + hit.minutes + ' minutes. Look up. Put the phone down.'
+    'You\'ve been scrolling ' + hit.minutes + ' minutes. Somebody\'s training right now. Phone down.'
   ];
   var second = [
     hit.minutes + ' minutes. I already told you once. Get the fuck off ' + app + '.',
-    'Still here? ' + hit.minutes + ' minutes gone and you\'ve got nothing to show for it. Close it now.',
+    'Still here? Quit being a bitch about it. ' + hit.minutes + ' minutes gone and you\'ve got nothing to show for it. Close it now.',
     hit.minutes + ' minutes on ' + app + '. You\'re choosing this over what you said you wanted. Off. Now.'
   ];
   var lines = hit.last ? second : first;
