@@ -127,10 +127,10 @@ function doPost(e) {
         notify_({ title: 'Test from Tempo', message: 'Reminders are working.' });
         return json_({ ok: true });
       case 'savePush':
-        savePushSub_(body.subscription);
+        savePushSub_(body.subscription, body.app, body.device);
         return json_({ ok: true, devices: pushSubs_().length });
       case 'pendingPush':
-        return json_({ ok: true, items: pendingPush_(Number(body.since) || 0) });
+        return json_({ ok: true, items: pendingPush_(Number(body.since) || 0, body.app, body.device) });
       default: {
         // The accountability partner lives in Partner.gs.
         var partner = typeof partnerAction_ === 'function' ? partnerAction_(action, body) : null;
@@ -934,19 +934,29 @@ function pushSubs_() {
 }
 
 function setPushSubs_(subs) {
-  PropertiesService.getScriptProperties().setProperty('PUSH_SUBS', JSON.stringify(subs.slice(-5)));
+  PropertiesService.getScriptProperties().setProperty('PUSH_SUBS', JSON.stringify(subs.slice(-8)));
 }
 
-function savePushSub_(sub) {
+// The partner can be its own Home Screen app. Then his messages go to that
+// app and everything else to Tempo. A device kind (iPhone, Mac) without the
+// partner's app still gets his messages from Tempo.
+function wantsPush_(sub, view, subs) {
+  if (sub.app === 'partner') return view === 'partner';
+  if (view !== 'partner' || !sub.device) return true;
+  return !subs.some(function (s) { return s.app === 'partner' && s.device === sub.device; });
+}
+
+function savePushSub_(sub, app, device) {
   if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint)) throw new Error('That device sent a bad notification address.');
   var subs = pushSubs_().filter(function (s) { return s.endpoint !== sub.endpoint; });
-  subs.push({ endpoint: sub.endpoint, added: fmt_(new Date()) });
+  subs.push({ endpoint: sub.endpoint, added: fmt_(new Date()), app: app === 'partner' ? 'partner' : '', device: String(device || '').slice(0, 20) });
   setPushSubs_(subs);
 }
 
 /** Notifications waiting to be shown, newer than `since` (ms). */
-function pendingPush_(since) {
-  var queue = pushQueue_();
+function pendingPush_(since, app, device) {
+  var subs = pushSubs_(), me = { app: app || '', device: device || '' };
+  var queue = pushQueue_().filter(function (q) { return wantsPush_(me, q.view, subs); });
   var floor = Date.now() - 10 * 60000; // a phone with no memory gets the last 10 minutes
   return queue.filter(function (q) { return q.ts > Math.max(since, since ? 0 : floor); });
 }
@@ -968,7 +978,8 @@ function webPush_(n) {
   } finally { lock.releaseLock(); }
 
   var keys = vapidKeys_();
-  var subs = pushSubs_();
+  var all = pushSubs_();
+  var subs = all.filter(function (s) { return wantsPush_(s, n.view || '', all); });
   var delivered = 0, gone = [], lastErr = null;
   subs.forEach(function (sub) {
     for (var attempt = 0; attempt < 3; attempt++) {

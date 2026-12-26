@@ -308,7 +308,6 @@ function partnerAsk_(text, file) {
   // Saved only once there's an answer, so a failed send can simply be sent again.
   partnerSaid_('user', text);
   partnerSaid_('assistant', reply || 'Logged.', isThumbsUp_(reply) ? 'react' : '');
-  if (changes.some(function (c) { return c.type === 'event'; })) clearEventCache_();
   var snap = partnerSnapshot_();
   snap.reply = reply || 'Logged.';
   return snap;
@@ -320,7 +319,7 @@ function isThumbsUp_(text) { return /^\u{1F44D}[\u{1F3FB}-\u{1F3FF}\uFE0F]*$/u.t
 function partnerCall_(withTools) {
   return {
     system: partnerPrompt_(),
-    tools: withTools ? PARTNER_TOOLS.concat(TOOLS) : null,
+    tools: withTools ? PARTNER_TOOLS : null,
     model: PropertiesService.getScriptProperties().getProperty('PARTNER_MODEL') || null
   };
 }
@@ -376,7 +375,7 @@ function partnerContext_(now) {
     'Time on distracting apps today: ' + app.minutes + ' min, opened ' + app.opens + ' times',
     'Settings: ' + JSON.stringify({ wake_by: s.wake_by || 'not set', quiet_from: s.quiet_from, check_ins: s.check_ins, app_limits: s.app_limits }),
     '</today>');
-  return lines.join('\n') + '\n' + contextFor_();
+  return lines.join('\n');
 }
 
 function partnerPrompt_() {
@@ -394,6 +393,10 @@ function partnerPrompt_() {
     '- You text with a thick Austrian accent, spelled out so he can hear it, in every normal text. "ze" and "zis" for the and this, "vill", "vat" and "vant" for will, what and want, "ja", "nein", "dahn" for down, now and then a German word ("schnell", "los", "wunderbar", "schwach"). Stiff, flat word order now and then. Like: "nein. ze calves are not done. vat is zis, a vacation? get off your ass, bro. 25 reps, schnell."',
     '- One to four accented words in a text is enough. He has to be able to read it at a glance, and numbers, exercise names and anything he must act on stay spelled normally.',
     '- He asked for this: harsh, a good amount of swearing, and being called names when he slacks. Do not soften it, apologise for it or explain it.',
+    '',
+    'What you are on him about:',
+    '- His body and his training: workouts, lifts and PRs, daily reps, mobility and flexibility, sauna, sleep, food, recovery, his fitness goals, and getting off his phone.',
+    '- Not his calendar, school, chores or to-do list. Do not bring those up, ask about them or nag him about them, even if older texts above did. You cannot see or change them. If he brings one up, a quick bro answer is fine, then leave it. If he asks you to add an event or a to-do, tell him Tempo does that.',
     '',
     'How you talk:',
     '- Like a bro texting: short, casual, lowercase is fine, plain text, no markdown, no lists unless he asks.',
@@ -438,7 +441,6 @@ function partnerPrompt_() {
     '- log_lift tells you if it was a PR. Only call something a PR when it says so.',
     '- When he wants you to talk differently (harsher, less swearing, no more of some joke), save it with change_settings as tone. Write the whole tone again each time, keeping the parts that still hold.',
     '- Use change_settings when he wants a different name for you, a wake-up time, check-in times, quiet hours or app limits, and set_habit to add, change or stop a habit.',
-    '- He can also ask you for calendar events and to-dos, and you have the tools for those.',
     '- search_chat finds older messages when he refers to something you cannot see.',
     '- Do not claim you did something unless the tool worked.',
     '- His local time is given with each message. Never mention or imply any other time of day, such as saying he did something "at 10pm", unless he or the log says so.'
@@ -576,7 +578,7 @@ function runPartnerTool_(name, input, changes) {
         .slice(-15).map(function (m) { return { when: m.ts, who: m.role === 'user' ? 'him' : 'you', text: m.text.slice(0, 400) }; });
     }
   }
-  return runTool_(name, input, changes); // calendar and to-dos
+  throw new Error('Unknown tool ' + name);
 }
 
 function setPartnerHabit_(input) {
