@@ -1032,6 +1032,7 @@
     const texts = [];
     ((p && p.messages) || []).forEach((m) => {
       const t = parse(m.ts), me = m.role === 'user';
+      if (m.react) { const on = texts[texts.length - 1]; if (on && on.me) { on.react = m.text; return; } }
       (me ? [m.text] : m.text.split(/\n\s*\n/)).filter((x) => x.trim()).forEach((x) => texts.push({ me, t, text: x.trim() }));
     });
     if (partnerWaiting) texts.push({ me: true, t: new Date(), text: partnerWaiting, waiting: true });
@@ -1040,7 +1041,7 @@
     let html = texts.map((x, i) => {
       const next = texts[i + 1], tail = !next || next.me !== x.me || newTime(i + 1);
       return (newTime(i) ? `<p class="when"><b>${esc(relDay(dayKey(x.t)))}</b> ${esc(timeFull(x.t))}</p>` : '')
-        + `<div class="msg ${x.me ? 'user' : 'assistant'}${tail ? ' tail' : ''}">${esc(x.text)}</div>`
+        + `<div class="msg ${x.me ? 'user' : 'assistant'}${tail ? ' tail' : ''}${x.react ? ' tapped' : ''}">${esc(x.text)}${x.react ? `<span class="tap" role="img" aria-label="${esc(partnerName())} liked this">${esc(x.react)}</span>` : ''}</div>`
         + (i === lastMine && i === texts.length - 1 && !x.waiting ? '<p class="sent">Delivered</p>' : '');
     }).join('');
     if (partnerWaiting) html += '<div class="msg assistant tail typing" role="status" aria-label="Typing"><i></i><i></i><i></i></div>';

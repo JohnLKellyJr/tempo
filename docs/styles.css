@@ -537,7 +537,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .im-back svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .im-who { display: flex; flex-direction: column; align-items: center; margin: 0 auto; padding: 8px 20px; color: inherit; }
 .im-face { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(#a6abb8, #858994); color: #fff; font-size: 21px; font-weight: 600; }
-.im-face.pic { background: url(icons/arnold.svg?v=32) center / cover; }
+.im-face.pic { background: url(icons/arnold.svg?v=33) center / cover; }
 .im-name { display: inline-flex; align-items: center; gap: 2px; margin-top: 4px; font-size: 12.5px; }
 .im-name b { font-weight: 500; }
 .im-name svg { width: 10px; height: 10px; fill: none; stroke: var(--im-dim); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
@@ -559,6 +559,11 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .im .p-chat .user.tail::after { right: -12px; border-bottom-left-radius: 9px; }
 .im .p-chat .assistant.tail::before { left: -6px; border-bottom-right-radius: 15px; }
 .im .p-chat .assistant.tail::after { left: -12px; border-bottom-right-radius: 9px; }
+.im .p-chat .tapped { margin-top: 24px; }
+.p-chat .tap { position: absolute; top: -23px; left: -23px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--im-gray); box-shadow: 0 0 0 1.5px var(--im-bg); font-size: 16px; line-height: 1; }
+.p-chat .tap::before, .p-chat .tap::after { content: ""; position: absolute; border-radius: 50%; background: var(--im-gray); }
+.p-chat .tap::before { width: 9px; height: 9px; right: 1px; bottom: 0; }
+.p-chat .tap::after { width: 4px; height: 4px; right: -3px; bottom: -4px; }
 .p-chat .sent { align-self: flex-end; margin: -4px 4px 6px; font-size: 11.5px; font-weight: 500; color: var(--im-dim); }
 .p-chat .typing { display: flex; gap: 5px; padding: 13px 14px !important; }
 .p-chat .typing i { width: 8px; height: 8px; border-radius: 50%; background: var(--im-dim); animation: im-dot 1.2s infinite; }
