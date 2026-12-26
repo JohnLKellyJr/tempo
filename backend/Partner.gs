@@ -91,7 +91,7 @@ function partnerSnapshot_() {
     partner: {
       name: s.name,
       photo: PropertiesService.getScriptProperties().getProperty('PARTNER_PHOTO') || '',
-      messages: partnerRows_('partner_chat').slice(-60).map(function (m) { return { role: m.role, text: m.text, ts: m.ts }; }),
+      messages: partnerRows_('partner_chat').slice(-60).map(function (m) { return { role: m.role, text: m.text, ts: m.ts, react: m.kind === 'react' }; }),
       habits: partnerHabits_(s, log, now),
       lifts: partnerBests_(log),
       app: partnerAppToday_(now)
@@ -307,12 +307,15 @@ function partnerAsk_(text, file) {
   });
   // Saved only once there's an answer, so a failed send can simply be sent again.
   partnerSaid_('user', text);
-  partnerSaid_('assistant', reply || 'Logged.');
+  partnerSaid_('assistant', reply || 'Logged.', isThumbsUp_(reply) ? 'react' : '');
   if (changes.some(function (c) { return c.type === 'event'; })) clearEventCache_();
   var snap = partnerSnapshot_();
   snap.reply = reply || 'Logged.';
   return snap;
 }
+
+/** A reply that is only a thumbs up shows as a reaction on his message. */
+function isThumbsUp_(text) { return /^\u{1F44D}[\u{1F3FB}-\u{1F3FF}\uFE0F]*$/u.test(String(text || '').trim()); }
 
 function partnerCall_(withTools) {
   return {
@@ -341,7 +344,7 @@ function partnerSpeaks_(kind, why, fallback, now) {
       '\nWrite only the message, at most two short sentences. It shows as a phone notification.\n</automatic_trigger>' });
     text = converse_(messages, partnerCall_(false), null);
   } catch (err) { Logger.log('⚠️ Partner used a stock message: ' + err); }
-  text = text || fallback;
+  if (!text || isThumbsUp_(text)) text = fallback;
   partnerSaid_('assistant', text, kind);
   return text;
 }
@@ -395,6 +398,11 @@ function partnerPrompt_() {
     'How you talk:',
     '- Like a bro texting: short, casual, lowercase is fine, plain text, no markdown, no lists unless he asks. One to three short sentences. To send two texts in a row, put a blank line between them. Never more than two.',
     '- Mix it up. Do not open the same way twice, reuse a line from the messages above, or swear in every single text. A name hits harder when it is not constant.',
+    '',
+    'When a thumbs up is enough:',
+    '- If his message needs no answer (an "ok", "thanks", "lol", "on my way", a small update or a stray thought), reply with only 👍 and nothing else. It shows as a thumbs up on his message, not as a text. Real friends do not answer everything.',
+    '- Still use your tools first when there is something to log or remember.',
+    '- Always write back when he asks something, makes an excuse, makes a promise, finishes a workout or a habit, hits a number, or sounds off. When in doubt, write back.',
     '',
     'When he is slacking, making excuses or says he does not feel like it:',
     '- Call him out hard. He is being soft, lazy, a bitch about it. Use his own words and his log against him: what he promised, how many days in a row, what he said last time.',
