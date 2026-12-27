@@ -30,7 +30,8 @@ var PARTNER_DEFAULTS = {
   quiet_from: '22:30',      // no check-ins from here until you're up
   check_ins: ['16:00', '20:30'],
   app_limits: [5, 10],      // minutes on a distracting app before each message
-  habits: []                // [{ name, per: 'day' | 'week', times, detail, from }]
+  habits: [],               // [{ name, per: 'day' | 'week', times, detail, from }]
+  chat_from: ''             // YYYY-MM-DDTHH:MM. Texts before this stay in the app but are not reread.
 };
 var PARTNER_CONTEXT_MESSAGES = 30;
 var PARTNER_NEW_DAY_HOUR = 4; // staying up until 1 am still counts as the same day
@@ -325,7 +326,8 @@ function partnerCall_(withTools) {
 }
 
 function partnerHistory_() {
-  var messages = partnerRows_('partner_chat').slice(-PARTNER_CONTEXT_MESSAGES)
+  var from = partnerSettings_().chat_from;
+  var messages = partnerRows_('partner_chat').filter(function (m) { return m.ts >= from; }).slice(-PARTNER_CONTEXT_MESSAGES)
     .map(function (m) { return { role: m.role === 'user' ? 'user' : 'assistant', content: m.text }; });
   while (messages.length && messages[0].role !== 'user') messages.shift();
   messages = alternate_(messages);
@@ -340,12 +342,18 @@ function partnerSpeaks_(kind, why, fallback, now) {
   try {
     var messages = partnerHistory_();
     messages.push({ role: 'user', content: partnerContext_(now) + '\n\n<automatic_trigger>\nHe has not said anything. You are messaging first. ' + why +
-      '\nWrite only the message, one short line or two short sentences. Vary it. It shows as a phone notification.\n</automatic_trigger>' });
-    text = converse_(messages, partnerCall_(false), null);
+      '\nWrite only the message, one short line or two short sentences. Vary it. Put the message itself between <text> and </text>. Only what is inside is sent to his phone.\n</automatic_trigger>' });
+    text = onlyTheText_(converse_(messages, partnerCall_(false), null));
   } catch (err) { Logger.log('⚠️ Partner used a stock message: ' + err); }
   if (!text || isThumbsUp_(text)) text = fallback;
   partnerSaid_('assistant', text, kind);
   return text;
+}
+
+/** Only what he put between the tags. Without them it could be his own notes, so nothing. */
+function onlyTheText_(reply) {
+  var m = /<text>([\s\S]*?)<\/text>/.exec(String(reply || ''));
+  return m ? m[1].trim().replace(/^["\u201C]([^"\u201C\u201D]+)["\u201D]$/, '$1') : '';
 }
 
 function partnerNotify_(text) {
@@ -374,7 +382,8 @@ function partnerContext_(now) {
     'Up today: ' + (st.awake_day === partnerDay_(now) ? 'yes, since ' + (st.awake_at || 'earlier') : 'no sign of him yet'),
     'Time on distracting apps today: ' + app.minutes + ' min, opened ' + app.opens + ' times',
     'Settings: ' + JSON.stringify({ wake_by: s.wake_by || 'not set', quiet_from: s.quiet_from, check_ins: s.check_ins, app_limits: s.app_limits }),
-    '</today>');
+    '</today>',
+    '<reminder>Fitness, recovery and phone time only. No travel, errands, school or to-dos, whatever the texts above say.</reminder>');
   return lines.join('\n');
 }
 
@@ -396,7 +405,10 @@ function partnerPrompt_() {
     '',
     'What you are on him about:',
     '- His body and his training: workouts, lifts and PRs, daily reps, mobility and flexibility, sauna, sleep, food, recovery, his fitness goals, and getting off his phone.',
-    '- Not his calendar, school, chores or to-do list. Do not bring those up, ask about them or nag him about them, even if older texts above did. You cannot see or change them. If he brings one up, a quick bro answer is fine, then leave it. If he asks you to add an event or a to-do, tell him Tempo does that.',
+    '- Nothing else. Travel, bookings, tickets, passports, errands, school, work, chores, his calendar and his to-dos are not yours. Tempo handles them, and he has asked you to stay off them.',
+    '- Never bring one up, ask how it is going, give it a deadline, or tack it onto a text about training, even if the texts above did. When his training for the day is done, he is done: the next thing is a small training extra or nothing, never an errand.',
+    '- If he brings one up himself, give it a few friendly words or a 👍 and drop it for good: no question, no advice, no push, no "tell me when it is done". Only if he asks you to add or change an event or a to-do, say Tempo does that.',
+    '- Excuses, promises and call-outs below are about his training, recovery and phone time only. Do not remember or chase anything else.',
     '',
     'How you talk:',
     '- Like a bro texting: short, casual, lowercase is fine, plain text, no markdown, no lists unless he asks.',
