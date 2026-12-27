@@ -342,7 +342,7 @@ function partnerSpeaks_(kind, why, fallback, now) {
   try {
     var messages = partnerHistory_();
     messages.push({ role: 'user', content: partnerContext_(now) + '\n\n<automatic_trigger>\nHe has not said anything. You are messaging first. ' + why +
-      '\nWrite only the message, one short line or two short sentences. Vary it. It is sent to his phone exactly as you write it, so start with the first word he should read: no planning, no notes about the task, no quote marks around it.\n</automatic_trigger>' });
+      '\nWrite only the message, one short line or two short sentences. Vary it. Put the message itself between <text> and </text>. Only what is inside is sent to his phone.\n</automatic_trigger>' });
     text = onlyTheText_(converse_(messages, partnerCall_(false), null));
   } catch (err) { Logger.log('⚠️ Partner used a stock message: ' + err); }
   if (!text || isThumbsUp_(text)) text = fallback;
@@ -350,10 +350,10 @@ function partnerSpeaks_(kind, why, fallback, now) {
   return text;
 }
 
-/** If he wrote notes to himself and then the text in quotes, keep only the text. */
+/** Only what he put between the tags. Without them it could be his own notes, so nothing. */
 function onlyTheText_(reply) {
-  var t = String(reply || '').trim(), quoted = /(?:^|\n)\s*["\u201C]([^"\u201C\u201D]+)["\u201D]$/.exec(t);
-  return quoted ? quoted[1].trim() : t;
+  var m = /<text>([\s\S]*?)<\/text>/.exec(String(reply || ''));
+  return m ? m[1].trim().replace(/^["\u201C]([^"\u201C\u201D]+)["\u201D]$/, '$1') : '';
 }
 
 function partnerNotify_(text) {
