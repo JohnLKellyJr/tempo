@@ -1,6 +1,6 @@
 // Tempo service worker: makes the app open instantly and work offline (showing the last data it saw).
-const CACHE = 'tempo-v36';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/arnold.svg', 'arnold.html', 'arnold.webmanifest', 'icons/arnold-180.png'];
+const CACHE = 'tempo-v37';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -41,24 +41,11 @@ function shortBody(text) {
   return cut.replace(/\s+\S*$/, '').replace(/[\s,;:·-]+$/, '') + '…';
 }
 
-// The partner's notifications read like texts: the whole message, and one
-// notification for each bubble. iPhone always shows Tempo's icon; other
-// devices show the partner's photo.
-function partnerTexts(item, face) {
-  const opts = face ? { icon: face } : {};
-  return String(item.body || '').split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean)
-    .map((t, n) => [item.title, Object.assign({}, opts, { body: t, tag: item.id + (n ? '-' + n : ''), data: { view: item.view } })]);
-}
-
 async function showReminders() {
   const opts = { icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' };
-  let items = [], face = '', me = {};
+  let items = [];
   try {
     const store = await caches.open('tempo-conn');
-    const faceRes = await store.match('face');
-    face = faceRes ? await faceRes.text() : '';
-    const meRes = await store.match('me');
-    me = meRes ? await meRes.json() : {};
     const connRes = await store.match('conn');
     const conn = connRes ? await connRes.json() : null;
     const sinceRes = await store.match('since');
@@ -67,7 +54,7 @@ async function showReminders() {
       const res = await fetch(conn.url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ key: conn.key, action: 'pendingPush', since, app: me.app || '', device: me.device || '' }),
+        body: JSON.stringify({ key: conn.key, action: 'pendingPush', since }),
         redirect: 'follow'
       });
       const json = await res.json();
@@ -76,24 +63,16 @@ async function showReminders() {
     }
   } catch (err) { /* fall through to a plain notification */ }
   // iPhone requires every push to show something.
-  if (!items.length) return self.registration.showNotification(me.app === 'partner' ? 'Arnold' : 'Tempo', Object.assign({ body: me.app === 'partner' ? 'Text me back' : 'You have a reminder', tag: 'tempo' }, opts));
-  const show = items.flatMap((i) => {
-    const texts = i.view === 'partner' ? partnerTexts(i, face) : [];
-    return texts.length ? texts : [[i.title, { body: shortBody(i.body), tag: i.id, data: { view: i.view || '' } }]];
-  });
-  // One after another, so two texts arrive in order.
-  for (const [title, o] of show) await self.registration.showNotification(title, Object.assign({}, opts, o));
+  if (!items.length) return self.registration.showNotification('Tempo', Object.assign({ body: 'You have a reminder', tag: 'tempo' }, opts));
+  await Promise.all(items.map((i) => self.registration.showNotification(i.title, Object.assign({}, opts, { body: shortBody(i.body), tag: i.id }))));
 }
 
 // Tapping a notification opens (or brings forward) the Tempo app itself.
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const view = (e.notification.data && e.notification.data.view) || '';
   e.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (wins.length) { if (view) wins[0].postMessage({ view }); return wins[0].focus(); }
-    const meRes = await (await caches.open('tempo-conn')).match('me');
-    if (meRes && (await meRes.json()).app === 'partner') return self.clients.openWindow('./arnold.html');
-    return self.clients.openWindow(view ? './?view=' + encodeURIComponent(view) : './');
+    if (wins.length) return wins[0].focus();
+    return self.clients.openWindow('./');
   })());
 });

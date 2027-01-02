@@ -13,12 +13,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Tempo">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon-192.png?v=36">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=36">
+  <link rel="icon" href="icons/icon-192.png?v=37">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=37">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=36">
+  <link rel="stylesheet" href="styles.css?v=37">
 </head>
 <body>
   <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -49,7 +49,6 @@
     <nav class="segmented" role="tablist">
       <button role="tab" class="seg active" data-view="today" aria-selected="true">Today</button>
       <button role="tab" class="seg" data-view="tasks" aria-selected="false">Tasks</button>
-      <button role="tab" class="seg" data-view="partner" aria-selected="false" id="partnerTab">Partner</button>
       <span class="seg-thumb" aria-hidden="true"></span>
     </nav>
 
@@ -115,51 +114,6 @@
       <div id="taskGroups"></div>
     </section>
 
-    <section class="view" id="view-partner" hidden>
-      <header class="im-bar">
-        <button type="button" class="im-back" id="pBack" aria-label="Back to Today"><svg viewBox="0 0 24 24"><path d="M15 4.5 7.5 12l7.5 7.5"/></svg></button>
-        <button type="button" class="im-who" id="pWho" aria-expanded="false" aria-controls="pInfo">
-          <span class="im-face" id="pFace" aria-hidden="true"></span>
-          <span class="im-name"><b id="pName"></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
-        </button>
-        <button type="button" class="im-sub" id="pSub" hidden></button>
-        <div class="im-info" id="pInfo" hidden>
-          <div class="p-habits" id="pHabits"></div>
-          <div class="p-lifts" id="pLifts" hidden>
-            <h2>Best lifts</h2>
-            <ul id="pLiftList"></ul>
-          </div>
-          <div class="p-photo">
-            <button type="button" id="pPhotoBtn">Change photo</button>
-            <button type="button" id="pPhotoClear" hidden>Remove photo</button>
-            <button type="button" id="pCopy">Copy connection</button>
-            <input type="file" id="pPhoto" accept="image/*" hidden>
-          </div>
-        </div>
-      </header>
-      <div class="solo-card" id="solo" hidden>
-        <span class="solo-face" id="soloFace" aria-hidden="true"></span>
-        <div data-step="connect">
-          <h2>Connect Arnold</h2>
-          <p>In Tempo, open Arnold’s chat, tap his name, then <b>Copy connection</b>. Come back here and paste it.</p>
-          <textarea id="soloCode" rows="3" aria-label="Connection" autocapitalize="off" autocorrect="off" spellcheck="false" hidden></textarea>
-          <button type="button" class="solo-go" id="soloPaste">Paste connection</button>
-        </div>
-        <div data-step="install" hidden>
-          <h2>Add Arnold to your Home Screen</h2>
-          <p>Tap <b>Share</b>, then <b>Add to Home Screen</b>. Open him from there and paste the connection once more.</p>
-        </div>
-        <div data-step="push" hidden>
-          <h2>Let Arnold text you</h2>
-          <p>His messages will show up like texts, under his own name and picture.</p>
-          <button type="button" class="solo-go" id="soloPush">Turn on notifications</button>
-          <button type="button" class="solo-later" id="soloLater">Not now</button>
-        </div>
-        <p class="solo-status" id="soloStatus" role="status"></p>
-      </div>
-      <div class="chat p-chat" id="pChat" aria-live="polite"></div>
-    </section>
-
     <div class="dock-spacer"></div>
   </main>
   </div>
@@ -202,8 +156,7 @@
     </div>
     <input type="file" id="dockFile" accept="image/*,application/pdf,.pdf,.docx,.txt,.md,text/plain" hidden>
     <div class="dock-inner">
-      <button type="button" class="attach-btn dock-attach" id="dockAttach" aria-label="Attach a photo or file"><svg class="ico" viewBox="0 0 24 24"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg><svg class="ico ico-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-      <div class="dock-field">
+      <button type="button" class="attach-btn dock-attach" id="dockAttach" aria-label="Attach a photo or file"><svg class="ico" viewBox="0 0 24 24"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg></button>
       <textarea id="prompt" rows="1" placeholder="Ask Tempo" enterkeyhint="send" aria-label="Message Tempo"></textarea>
       <button type="button" class="mic" id="mic" aria-label="Speak">
         <span class="mic-glow" aria-hidden="true"></span>
@@ -211,7 +164,6 @@
         <svg viewBox="0 0 24 24" class="i-send"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg>
         <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       </button>
-      </div>
     </div>
     <p class="dock-hint" id="dockHint"></p>
   </form>
@@ -287,12 +239,12 @@
         <button type="button" class="ghost-btn" id="sDisconnect">Use sample data</button>
         <button type="submit" class="primary-btn">Save &amp; connect</button>
       </div>
-      <p class="fine">Tempo talks only to your own Google Apps Script. Your web app URL and app key stay on this device. <span class="ver">Version 36</span></p>
+      <p class="fine">Tempo talks only to your own Google Apps Script. Your web app URL and app key stay on this device. <span class="ver">Version 37</span></p>
     </form>
   </section>
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="app.js?v=36"></script>
+  <script src="app.js?v=37"></script>
 </body>
 </html>

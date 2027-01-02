@@ -13,21 +13,12 @@
   const $$ = (s) => Array.from(document.querySelectorAll(s));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  // arnold.html is the partner as an app of its own, with only the chat.
-  const SOLO = document.documentElement.classList.contains('solo');
-  const INSTALLED = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-  // Safari keeps a Home Screen app's data and notifications apart from
-  // Tempo's. Chrome shares them, so there it counts as Tempo.
-  const PUSH_APP = SOLO && INSTALLED && !window.chrome ? 'partner' : '';
-  const DEVICE = (navigator.userAgent.match(/iPhone|iPad|Android|Macintosh|Windows/) || [''])[0];
-
   const state = {
     conn: store.get('conn', null),          // { url, key }
     name: store.get('name', ''),
     data: store.get('snapshot', null),      // { events, todos, now }
     history: store.get('history', []),      // [{ role, text }]
-    view: SOLO ? 'partner' : store.get('view', 'today'),
-    partner: store.get('partner', null),   // { name, messages, habits, lifts, app }
+    view: store.get('view', 'today') === 'tasks' ? 'tasks' : 'today',
     expanded: store.get('expanded', []),   // task ids whose steps are unfolded
     pinned: null,                          // step picked from the momentum nudge
     doneOpen: false,
@@ -258,7 +249,6 @@
   // The phone's time zone, so the brain stamps times the way you see them.
   const LOCAL_TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })();
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const offline = (msg) => Object.assign(new Error(msg), { offline: true });
   async function api(action, payload = {}) {
     if (!isConnected()) throw new Error('Not connected');
     const send = () => fetch(state.conn.url, {
@@ -271,9 +261,9 @@
     let res;
     try {
       // iPhones drop connections when an app is put away or just reopened. Loading is safe to repeat.
-      res = await send().catch((e) => { if (action !== 'today' && action !== 'partner') throw e; return wait(1500).then(send); });
+      res = await send().catch((e) => { if (action !== 'today') throw e; return wait(1500).then(send); });
     } catch (e) {
-      throw offline('Couldn’t reach your Tempo brain. Check you’re online and that the web app URL is the one ending in /exec (not /dev).');
+      throw new Error('Couldn’t reach your Tempo brain. Check you’re online and that the web app URL is the one ending in /exec (not /dev).');
     }
     if (!res.ok) throw new Error(`Server error (${res.status}). Check the web app URL ends in /exec.`);
     const raw = await res.text();
@@ -293,7 +283,6 @@
   // fresh: ask the brain to read Google Calendar again instead of using
   // its 90-second copy (used by pull-to-sync).
   async function refresh(quiet, fresh) {
-    if (SOLO) { await refreshPartner(); return true; }
     if (!isConnected()) { render(); return true; }
     try { await api('today', fresh ? { fresh: true } : {}); render(); return true; }
     catch (e) { if (!quiet) toast(e.message); return false; }
@@ -592,7 +581,7 @@
     $('#dockFileChip').hidden = !f;
     $('#dockFileName').textContent = f ? f.name : '';
     $('#dockAttach').classList.toggle('on', !!f);
-    syncPlaceholder();
+    $('#prompt').placeholder = f ? 'Ask Tempo about it' : 'Ask Tempo';
     if (!f) $('#dockFile').value = '';
     syncMic();
   }
@@ -605,11 +594,6 @@
     endListening();
     const text = (raw || '').trim();
     const f = dockFile;
-    if (state.view === 'partner') {
-      const sent = await askPartner(text || (f ? 'Look at this.' : ''), f);
-      if (sent && f && dockFile === f) setDockFile(null);
-      return sent;
-    }
     if (!f) return ask(text);
     const msg = text
       ? `${text}\n\n(Attached file: ${f.name})`
@@ -750,18 +734,11 @@
 
   // ───────────── Views ─────────────
   function setView(v) {
-    const was = state.view;
-    if (SOLO) v = 'partner'; else store.set('view', v);
-    state.view = v;
+    state.view = v; store.set('view', v);
     $$('.seg').forEach((b) => { const on = b.dataset.view === v; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
     $('.segmented').dataset.active = v;
     $('#view-today').hidden = v !== 'today';
     $('#view-tasks').hidden = v !== 'tasks';
-    $('#view-partner').hidden = v !== 'partner';
-    document.documentElement.classList.toggle('im', v === 'partner');
-    syncPlaceholder(); autoSize();
-    if (was === 'partner' && v !== was) window.scrollTo(0, 0);
-    if (v === 'partner') { hideReply(); renderPartner(true); refreshPartner(); }
   }
 
   // ───────────── Task actions ─────────────
@@ -969,197 +946,6 @@
     const sheet = $('#chatSheet'); sheet.scrollTop = sheet.scrollHeight;
   }
 
-  // ───────────── Partner ─────────────
-  // A separate chat. The brain keeps the messages, so they're the same on
-  // every device and include the ones the partner sends first.
-  let partnerErr = '', partnerWaiting = '';
-  const partnerName = () => (state.partner && state.partner.name) || 'Partner';
-  function syncPlaceholder() {
-    const p = state.view === 'partner';
-    $('#prompt').placeholder = p ? 'iMessage' : dockFile ? 'Ask Tempo about it' : 'Ask Tempo';
-    $('#prompt').setAttribute('aria-label', p ? `Message ${partnerName()}` : 'Message Tempo');
-  }
-  function samplePartner() {
-    const at = (h, m) => dayKey(new Date()) + `T${pad(h)}:${pad(m)}`;
-    return {
-      name: 'Arnold',
-      habits: [
-        { name: 'Workout', detail: '', per: 'week', times: 4, count: 2, today: false, done: false },
-        { name: 'Stretch', detail: '10 min', per: 'day', times: 1, count: 1, today: true, done: true }
-      ],
-      lifts: [{ name: 'Front squat', text: '135 lb × 5', when: dayKey(new Date()) }],
-      messages: [
-        { role: 'assistant', text: 'up, let’s go. stretch first, then the gym\n\nand leave your phone in the bag this time', ts: at(7, 2) },
-        { role: 'user', text: 'stretching done', ts: at(7, 30) },
-        { role: 'assistant', text: 'that’s what I’m talking about. one down\n\nso what time are we lifting?', ts: at(7, 30) }
-      ]
-    };
-  }
-  const partnerData = () => (isConnected() ? state.partner : (samplePartner._d = samplePartner._d || samplePartner()));
-
-  function setPartner(res) {
-    if (!res || !res.partner) return;
-    const newFace = !state.partner || state.partner.photo !== res.partner.photo;
-    state.partner = res.partner; store.set('partner', state.partner);
-    if (newFace) shareFaceWithWorker();
-  }
-  // The service worker shows his photo on notifications, where the device allows one.
-  async function shareFaceWithWorker() {
-    if (!('caches' in window)) return;
-    try {
-      const c = await caches.open('tempo-conn'), photo = (state.partner && state.partner.photo) || '';
-      if (photo) await c.put('face', new Response(photo)); else await c.delete('face');
-    } catch (e) { /* only the picture is missing */ }
-  }
-  // Reading the chat clears his notifications, like Messages does.
-  async function clearPartnerNotifications() {
-    try {
-      const reg = await navigator.serviceWorker.getRegistration();
-      (await reg.getNotifications()).forEach((n) => { if (n.data && n.data.view === 'partner') n.close(); });
-    } catch (e) { /* not supported here */ }
-  }
-  function partnerProblem(e) {
-    return /Unknown action/.test(e.message) ? 'Your partner isn’t set up yet. Follow Part 7 of the setup guide to add it to Apps Script.' : e.message;
-  }
-  async function refreshPartner() {
-    if (!isConnected() || partnerWaiting) return;
-    if (state.view === 'partner' && !document.hidden) clearPartnerNotifications();
-    try { const res = await api('partner', { opened: true }); if (partnerWaiting) return; setPartner(res); partnerErr = ''; }
-    catch (e) {
-      // A dropped background check isn't worth a warning: the next one catches up.
-      if (!e.offline || !state.partner) partnerErr = partnerProblem(e);
-    }
-    renderPartner();
-  }
-
-  function renderPartner(jump) {
-    const p = partnerData();
-    $('#partnerTab').textContent = partnerName();
-    if (state.view !== 'partner') return;
-    syncPlaceholder();
-    const habits = (p && p.habits) || [], lifts = (p && p.lifts) || [];
-    $('#pName').textContent = partnerName();
-    const photo = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test((p && p.photo) || '') ? p.photo : '';
-    const pic = !!photo || /^arn(old|ie)\b/i.test(partnerName().trim());
-    $('#pFace').classList.toggle('pic', pic);
-    $('#pFace').style.backgroundImage = photo ? `url(${photo})` : '';
-    $('#pPhotoClear').hidden = !photo;
-    $('#pFace').textContent = pic ? '' : partnerName().trim().charAt(0).toUpperCase();
-    const daily = habits.filter((h) => h.per === 'day');
-    const doneToday = daily.filter((h) => h.done).length;
-    $('#pSub').hidden = !daily.length;
-    $('#pSub').textContent = `${doneToday}/${daily.length}`;
-    $('#pSub').setAttribute('aria-label', `${doneToday} of ${daily.length} done today. Show habits and lifts`);
-    $('#pHabits').innerHTML = habits.map((h) => {
-      const sub = h.times > 1 ? `${h.count}/${h.times}${h.per === 'week' ? ' this week' : ''}` : h.detail;
-      const on = h.per === 'week' ? h.today || h.done : h.done;
-      return `<button type="button" class="p-habit${on ? ' on' : ''}" data-habit="${esc(h.name)}" aria-pressed="${on}"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span>${esc(h.name)}${sub ? ` <small>${esc(sub)}</small>` : ''}</span></button>`;
-    }).join('');
-    $('#pLifts').hidden = !lifts.length;
-    $('#pLiftList').innerHTML = lifts.map((l) => `<li><span>${esc(l.name)}</span><b>${esc(l.text)}</b></li>`).join('');
-
-    // Like Messages: one bubble per text (a blank line starts a new one), and
-    // only the last bubble in a run gets a tail.
-    const texts = [];
-    ((p && p.messages) || []).forEach((m) => {
-      const t = parse(m.ts), me = m.role === 'user';
-      if (m.react) { const on = texts[texts.length - 1]; if (on && on.me) { on.react = m.text; return; } }
-      (me ? [m.text] : m.text.split(/\n\s*\n/)).filter((x) => x.trim()).forEach((x) => texts.push({ me, t, text: x.trim() }));
-    });
-    if (partnerWaiting) texts.push({ me: true, t: new Date(), text: partnerWaiting, waiting: true });
-    const newTime = (i) => !i || texts[i].t - texts[i - 1].t > 3600000 || dayKey(texts[i].t) !== dayKey(texts[i - 1].t);
-    const lastMine = texts.map((x) => x.me).lastIndexOf(true);
-    let html = texts.map((x, i) => {
-      const next = texts[i + 1], tail = !next || next.me !== x.me || newTime(i + 1);
-      return (newTime(i) ? `<p class="when"><b>${esc(relDay(dayKey(x.t)))}</b> ${esc(timeFull(x.t))}</p>` : '')
-        + `<div class="msg ${x.me ? 'user' : 'assistant'}${tail ? ' tail' : ''}${x.react ? ' tapped' : ''}">${esc(x.text)}${x.react ? `<span class="tap" role="img" aria-label="${esc(partnerName())} liked this">${esc(x.react)}</span>` : ''}</div>`
-        + (i === lastMine && i === texts.length - 1 && !x.waiting ? '<p class="sent">Delivered</p>' : '');
-    }).join('');
-    if (partnerWaiting) html += '<div class="msg assistant tail typing" role="status" aria-label="Typing"><i></i><i></i><i></i></div>';
-    if (partnerErr) html += `<div class="msg failed">${esc(partnerErr)}</div>`;
-    const box = $('#pChat'), changed = box._html !== html;
-    if (changed) { box._html = html; box.innerHTML = html || '<p class="empty-note">Tell it what you’re working towards. It remembers from here on.</p>'; }
-    if (jump || changed) requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  }
-
-  // The connection can drop while the partner is answering, even though the
-  // brain got the message. Look for it there before calling it a failure.
-  const timesSaid = (text) => ((state.partner && state.partner.messages) || []).filter((m) => m.role === 'user' && m.text.trim() === text).length;
-  async function foundAnswer(text, before) {
-    for (let i = 0; i < 5; i++) {
-      await wait(4000);
-      try { setPartner(await api('partner')); } catch (e) { continue; }
-      if (timesSaid(text) > before) return true;
-    }
-    return false;
-  }
-
-  async function askPartner(text, file) {
-    text = (text || '').trim();
-    if (!text || busy) return false;
-    if (!isConnected()) { toast('Connect Tempo in Settings to talk to your partner.'); return false; }
-    busy = true; partnerErr = ''; partnerWaiting = file ? `${text} 📎` : text;
-    $('#mic').classList.add('thinking');
-    $('#prompt').value = ''; autoSize(); syncMic(); renderPartner(true);
-    let ok = false;
-    try {
-      const before = timesSaid(text);
-      try { setPartner(await api('partnerAsk', file ? { text, file } : { text })); }
-      catch (e) { if (!e.offline || !(await foundAnswer(text, before))) throw e; }
-      ok = true;
-    } catch (e) {
-      partnerErr = partnerProblem(e);
-      if (!$('#prompt').value) { $('#prompt').value = text; autoSize(); } // don't lose what was typed
-    } finally {
-      busy = false; partnerWaiting = '';
-      $('#mic').classList.remove('thinking'); syncMic();
-    }
-    renderPartner(true);
-    return ok;
-  }
-
-  // The photo is shrunk here to fit the 9 KB the brain can keep, and saved there
-  // so every device shows it.
-  async function shrinkPhoto(file) {
-    const url = URL.createObjectURL(file), img = new Image();
-    try { img.src = url; await img.decode(); }
-    catch (e) { throw new Error('Couldn’t open that photo. Try another one.'); }
-    finally { URL.revokeObjectURL(url); }
-    const from = Math.min(img.naturalWidth, img.naturalHeight);
-    const left = (img.naturalWidth - from) / 2, top = (img.naturalHeight - from) / 4; // faces sit above the middle
-    for (const size of [168, 140, 112]) {
-      const c = document.createElement('canvas'); c.width = c.height = size;
-      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
-      x.fillStyle = '#fff'; x.fillRect(0, 0, size, size);
-      x.drawImage(img, left, top, from, from, 0, 0, size, size);
-      for (const q of [0.85, 0.7, 0.55]) { const out = c.toDataURL('image/jpeg', q); if (out.length <= 8800) return out; }
-    }
-    throw new Error('Couldn’t shrink that photo enough. Try another one.');
-  }
-  async function setPartnerPhoto(file) {
-    if (!isConnected()) { toast('Connect Tempo in Settings first.'); return; }
-    const b = $('#pPhotoBtn'); b.disabled = $('#pPhotoClear').disabled = true;
-    try { setPartner(await api('partnerPhoto', { photo: file ? await shrinkPhoto(file) : '' })); toast(file ? 'Photo saved' : 'Photo removed'); }
-    catch (e) { toast(partnerProblem(e)); }
-    b.disabled = $('#pPhotoClear').disabled = false;
-    renderPartner();
-  }
-
-  async function tickHabit(name) {
-    const h = ((partnerData() || {}).habits || []).find((x) => x.name === name); if (!h) return;
-    // A daily habit done several times counts up until it's finished; tapping again takes one off.
-    const done = h.per === 'week' ? !h.today : !h.done;
-    h.count = Math.max(0, h.count + (done ? 1 : -1));
-    h.today = h.per === 'week' ? done : h.count > 0;
-    h.done = h.count >= h.times;
-    if (navigator.vibrate) navigator.vibrate(done ? [8, 40, 12] : 8);
-    renderPartner();
-    if (!isConnected()) return;
-    try { setPartner(await api('partnerHabit', { name, done })); }
-    catch (e) { toast(partnerProblem(e)); await refreshPartner(); }
-    renderPartner();
-  }
-
   // ───────────── Voice ─────────────
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   // The mic stays on through pauses until it's tapped again. iPhones can still end a
@@ -1280,7 +1066,8 @@
       const c = await caches.open('tempo-conn');
       if (isConnected()) await c.put('conn', new Response(JSON.stringify(state.conn)));
       else await c.delete('conn');
-      if (!SOLO || PUSH_APP) await c.put('me', new Response(JSON.stringify({ app: PUSH_APP, device: DEVICE })));
+      // Left over from the retired partner chat.
+      store.del('partner'); await c.delete('me'); await c.delete('face');
     } catch (e) { /* ignore */ }
   }
 
@@ -1328,7 +1115,7 @@
       if (sub) { try { await sub.unsubscribe(); } catch (e) { /* ignore */ } }
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
       await shareConnWithWorker();
-      await api('savePush', { subscription: sub.toJSON(), app: PUSH_APP, device: DEVICE });
+      await api('savePush', { subscription: sub.toJSON() });
       await refresh(true);
       toast('Notifications are on');
     } catch (e) {
@@ -1337,70 +1124,6 @@
       b.disabled = false;
       renderReminderStatus();
     }
-  }
-
-  // Tells the brain which app and device a notification address belongs to,
-  // for addresses saved before it kept track.
-  async function labelPushSub() {
-    if (!isConnected() || (SOLO && !PUSH_APP)) return;
-    const sub = await currentPushSub(); if (!sub) return;
-    const label = [sub.endpoint.slice(-40), PUSH_APP, DEVICE].join('|');
-    if (store.get('pushLabel', '') === label) return;
-    try { await api('savePush', { subscription: sub.toJSON(), app: PUSH_APP, device: DEVICE }); store.set('pushLabel', label); } catch (e) { /* next time */ }
-  }
-
-  // ───────────── The partner as his own app ─────────────
-  const codeFor = (conn) => btoa(JSON.stringify({ url: conn.url, key: conn.key }));
-  async function copyConnection() {
-    if (!isConnected()) { toast('Connect Tempo in Settings first.'); return; }
-    try { await navigator.clipboard.writeText(codeFor(state.conn)); toast('Copied. Paste it in Arnold’s app.'); }
-    catch (e) { toast('Couldn’t copy. Try again.'); }
-  }
-
-  // What's left to set up: connect, add to the Home Screen, notifications.
-  async function renderSolo() {
-    if (!SOLO) return;
-    const step = !isConnected() ? 'connect'
-      : !INSTALLED && /iPhone|iPad/.test(DEVICE) ? 'install'
-      : pushSupported() && Notification.permission === 'default' && !store.get('soloNoPush', false) ? 'push' : '';
-    $('#solo').hidden = !step; $('#composer').hidden = !!step;
-    $$('#solo [data-step]').forEach((x) => { x.hidden = x.dataset.step !== step; });
-    const photo = state.partner && state.partner.photo;
-    $('#soloFace').style.backgroundImage = photo ? `url(${photo})` : '';
-    if (step === 'install' && photo) soloIcon(photo);
-  }
-  // Safari reads the icon from the page when it's added, so his photo never has to be published.
-  async function soloIcon(photo) {
-    const img = new Image(); img.src = photo; await img.decode();
-    const c = document.createElement('canvas'); c.width = c.height = 180;
-    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, 180, 180);
-    const link = document.querySelector('link[rel="apple-touch-icon"]');
-    link.href = c.toDataURL('image/png');
-  }
-  async function soloConnect() {
-    const s = $('#soloStatus'), b = $('#soloPaste'); b.disabled = true; s.textContent = '';
-    const prev = state.conn;
-    try {
-      let text = $('#soloCode').value.trim();
-      if (!text) { try { text = await navigator.clipboard.readText(); } catch (e) { $('#soloCode').hidden = false; throw new Error('Paste the connection in the box, then tap Connect again.'); } }
-      let o = null;
-      try { o = JSON.parse(atob((text.match(/eyJ[A-Za-z0-9+/=_-]{20,}/) || [''])[0].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) { /* not a connection */ }
-      if (!o || !o.url || !o.key) throw new Error('That isn’t the connection. In Tempo, tap Arnold’s name, then Copy connection.');
-      s.textContent = 'Connecting…';
-      state.conn = check({ url: String(o.url), key: String(o.key) });
-      setPartner(await api('partner', { opened: true }));
-      store.set('conn', state.conn); $('#soloCode').value = ''; s.textContent = '';
-      await shareConnWithWorker(); shareFaceWithWorker();
-      renderPartner(true);
-    } catch (e) { state.conn = store.get('conn', null) || prev; s.textContent = e.message; }
-    b.disabled = false; renderSolo();
-  }
-  async function soloPush() {
-    const s = $('#soloStatus'), b = $('#soloPush'); b.disabled = true;
-    await turnOnNotifications();
-    b.disabled = false;
-    if (Notification.permission === 'denied') s.textContent = 'Notifications are blocked. Turn them on in iPhone Settings → Notifications → Arnold.';
-    renderSolo();
   }
 
   async function testReminder() {
@@ -1502,8 +1225,6 @@
       if (swipeY != null && e.changedTouches[0].clientY - swipeY > 40) hideReply();
       swipeY = null;
     }, { passive: true });
-    $('#pHabits').addEventListener('click', (e) => { const b = e.target.closest('[data-habit]'); if (b) tickHabit(b.dataset.habit); });
-    if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.view === 'partner') setView('partner'); });
 
     $('#openChat').addEventListener('click', () => { renderChat(); openSheet('chat'); });
     $('#clearChat').addEventListener('click', () => { state.history = []; store.set('history', []); renderChat(); });
@@ -1555,20 +1276,6 @@
     $('#demoConnect').addEventListener('click', openSettings);
     $('#settingsForm').addEventListener('submit', saveSettings);
     $('#sGeo').addEventListener('click', askForGeo);
-    $('#pBack').addEventListener('click', () => setView('today'));
-    $('#pCopy').hidden = SOLO; $('#pBack').hidden = SOLO;
-    $('#pCopy').addEventListener('click', copyConnection);
-    $('#soloPaste').addEventListener('click', soloConnect);
-    $('#soloPush').addEventListener('click', soloPush);
-    $('#soloLater').addEventListener('click', () => { store.set('soloNoPush', true); renderSolo(); });
-    $('#pPhotoBtn').addEventListener('click', () => $('#pPhoto').click());
-    $('#pPhoto').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) setPartnerPhoto(f); });
-    $('#pPhotoClear').addEventListener('click', () => setPartnerPhoto(null));
-    const toggleInfo = () => {
-      const open = $('#pInfo').hidden;
-      $('#pInfo').hidden = !open; $('#pWho').setAttribute('aria-expanded', open);
-    };
-    $('#pWho').addEventListener('click', toggleInfo); $('#pSub').addEventListener('click', toggleInfo);
     $('#sLook').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-v]'); if (!b) return;
       store.set('appearance', b.dataset.v); applyAppearance(); renderAppearance();
@@ -1577,7 +1284,7 @@
     $('#sRemOn').addEventListener('click', turnOnNotifications);
     $('#sRemTest').addEventListener('click', testReminder);
     $('#sDisconnect').addEventListener('click', () => {
-      state.conn = null; state.data = null; state.partner = null; store.del('conn'); store.del('snapshot'); store.del('partner'); shareConnWithWorker(); shareFaceWithWorker();
+      state.conn = null; state.data = null; store.del('conn'); store.del('snapshot'); shareConnWithWorker();
       closeSheets(); render(); toast('Disconnected');
     });
 
@@ -1592,8 +1299,8 @@
     });
     bindPullToSync();
 
-    document.addEventListener('visibilitychange', () => { if (document.hidden) endListening(); else { refreshGeo(); applyAppearance(); refresh(true); refreshPartner(); } });
-    setInterval(() => { if (document.hidden) return; render(); if (state.view === 'partner') refreshPartner(); }, 60000); // keep countdowns and the partner chat fresh
+    document.addEventListener('visibilitychange', () => { if (document.hidden) endListening(); else { refreshGeo(); applyAppearance(); refresh(true); } });
+    setInterval(() => { if (document.hidden) return; render(); }, 60000); // keep countdowns fresh
   }
 
   // ───────────── Pull down to sync ─────────────
@@ -1676,7 +1383,6 @@
       history.replaceState(null, '', location.pathname);
       openSettings(); $('#sUrl').value = code;
     }
-    if (params.get('view') === 'partner') { history.replaceState(null, '', location.pathname); setView('partner'); }
     const q = params.get('q');
     if (q) { history.replaceState(null, '', location.pathname); setTimeout(() => ask(q), 300); }
     if (params.get('listen') === '1') { history.replaceState(null, '', location.pathname); setTimeout(startListening, 400); }
@@ -1686,12 +1392,15 @@
   setView(state.view);
   render();
   refresh(true);
-  if (state.view !== 'partner') refreshPartner(); // any opening of the app counts as being up
+  // The accountability partner is retired. If the brain still has him, this
+  // silences his check-ins; a brain without him says "Unknown action".
+  if (isConnected() && !store.get('partnerOff', false)) {
+    api('signal', { event: 'asleep' }).catch((e) => { if (!/Unknown action/.test(e.message)) throw e; }).then(() => store.set('partnerOff', true)).catch(() => {});
+  }
   handleLaunchParams();
-  renderSolo();
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
-    shareConnWithWorker(); shareFaceWithWorker(); labelPushSub();
+    shareConnWithWorker();
   }
 })();
