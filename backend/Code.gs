@@ -127,15 +127,12 @@ function doPost(e) {
         notify_({ title: 'Test from Tempo', message: 'Reminders are working.' });
         return json_({ ok: true });
       case 'savePush':
-        savePushSub_(body.subscription, body.app, body.device);
+        savePushSub_(body.subscription, body.app);
         return json_({ ok: true, devices: pushSubs_().length });
       case 'pendingPush':
-        return json_({ ok: true, items: pendingPush_(Number(body.since) || 0, body.app, body.device) });
-      default: {
-        // The accountability partner lives in Partner.gs.
-        var partner = typeof partnerAction_ === 'function' ? partnerAction_(action, body) : null;
-        return json_(partner || { ok: false, error: 'Unknown action: ' + action });
-      }
+        return json_({ ok: true, items: pendingPush_(Number(body.since) || 0) });
+      default:
+        return json_({ ok: false, error: 'Unknown action: ' + action });
     }
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message || err) });
@@ -764,7 +761,6 @@ function sendReminders() {
   safely_('event reminders', function () { sendEventReminders_(now, props); });
   safely_('morning rundown', function () { sendMorning_(now, props); });
   safely_('evening recap', function () { sendEvening_(now, props); });
-  if (typeof partnerTick_ === 'function') safely_('partner', function () { partnerTick_(now); });
 }
 
 function safely_(what, fn) {
@@ -929,7 +925,8 @@ function niceDay_(s) { return Utilities.formatDate(parseLocal_(s), tz_(), 'EEE M
 // which Apps Script can't do by itself, so the maths is below.
 
 function pushSubs_() {
-  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('PUSH_SUBS') || '[]'); }
+  // 'partner' addresses belong to the retired partner app, so nothing goes there.
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('PUSH_SUBS') || '[]').filter(function (s) { return s.app !== 'partner'; }); }
   catch (err) { return []; }
 }
 
@@ -937,26 +934,17 @@ function setPushSubs_(subs) {
   PropertiesService.getScriptProperties().setProperty('PUSH_SUBS', JSON.stringify(subs.slice(-8)));
 }
 
-// The partner can be its own Home Screen app. Then his messages go to that
-// app and everything else to Tempo. A device kind (iPhone, Mac) without the
-// partner's app still gets his messages from Tempo.
-function wantsPush_(sub, view, subs) {
-  if (sub.app === 'partner') return view === 'partner';
-  if (view !== 'partner' || !sub.device) return true;
-  return !subs.some(function (s) { return s.app === 'partner' && s.device === sub.device; });
-}
-
-function savePushSub_(sub, app, device) {
+function savePushSub_(sub, app) {
+  if (app === 'partner') return;
   if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint)) throw new Error('That device sent a bad notification address.');
   var subs = pushSubs_().filter(function (s) { return s.endpoint !== sub.endpoint; });
-  subs.push({ endpoint: sub.endpoint, added: fmt_(new Date()), app: app === 'partner' ? 'partner' : '', device: String(device || '').slice(0, 20) });
+  subs.push({ endpoint: sub.endpoint, added: fmt_(new Date()) });
   setPushSubs_(subs);
 }
 
 /** Notifications waiting to be shown, newer than `since` (ms). */
-function pendingPush_(since, app, device) {
-  var subs = pushSubs_(), me = { app: app || '', device: device || '' };
-  var queue = pushQueue_().filter(function (q) { return wantsPush_(me, q.view, subs); });
+function pendingPush_(since) {
+  var queue = pushQueue_();
   var floor = Date.now() - 10 * 60000; // a phone with no memory gets the last 10 minutes
   return queue.filter(function (q) { return q.ts > Math.max(since, since ? 0 : floor); });
 }
@@ -973,13 +961,12 @@ function webPush_(n) {
     var cutoff = Date.now() - 2 * 3600000;
     var queue = pushQueue_().filter(function (q) { return q.ts > cutoff; });
     var ts = Math.max(Date.now(), queue.length ? queue[queue.length - 1].ts + 1 : 0);
-    queue.push({ id: 't' + ts, ts: ts, title: n.title, body: n.message || '', view: n.view || '' });
+    queue.push({ id: 't' + ts, ts: ts, title: n.title, body: n.message || '' });
     props.setProperty('PUSH_QUEUE', JSON.stringify(queue.slice(-20)));
   } finally { lock.releaseLock(); }
 
   var keys = vapidKeys_();
-  var all = pushSubs_();
-  var subs = all.filter(function (s) { return wantsPush_(s, n.view || '', all); });
+  var subs = pushSubs_();
   var delivered = 0, gone = [], lastErr = null;
   subs.forEach(function (sub) {
     for (var attempt = 0; attempt < 3; attempt++) {
